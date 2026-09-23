@@ -4,6 +4,8 @@
 
 ## 当前实测状态
 
+2026-09-23：Codex 原生只读读取交接包接班 8/8 通过。probe 在 Windows 上补回 `windows.sandbox="elevated"`；验收用 `verify-stage.mjs` 原生模式（非 `--context-only` 结果自动走该模式）。详见 [报告](../../docs/validation/2026-09-23-native-read-handoff.md)。
+
 2026-09-20：Claude 经用户重登录后成功。受控上下文路径已通过 8 项原始验收；原生文件读取被本机策略拒绝，没有提升权限。实际通过的是包原文输入、控制层审核应用代码建议的路径。详见 [最新验证报告](../../docs/validation/2026-09-20-context-handoff.md)。
 
 ## 准备与运行

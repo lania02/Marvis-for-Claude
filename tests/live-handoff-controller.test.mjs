@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { packageStage, verifyPreserved, preservedNames } from '../experiment/live-handoff/package-stage.mjs';
 import { summarizeEvents } from '../experiment/live-handoff/probe.mjs';
-import { validateCandidate, verifyStage } from '../experiment/live-handoff/verify-stage.mjs';
+import { validateCandidate, verifyStage, nativeReadEvidence } from '../experiment/live-handoff/verify-stage.mjs';
 
 test('handoff packaging requires code review and share confirmations before IO', async () => {
   await assert.rejects(packageStage({}),/confirmation/);
@@ -48,6 +48,16 @@ test('handoff assessment preserves prior code and does not silently clear uncert
   assert.throws(()=>validateCandidate({...candidate(),code:priorCode.replace("'keep'","'changed'")},stage,manifest,priorCode),/Existing completed code/);
   assert.throws(()=>validateCandidate({...candidate(),processQuiescence:'verified'},stage,manifest,priorCode),/Process uncertainty/);
   assert.throws(()=>validateCandidate(candidate(),stage,{...manifest,context:{unresolved:[{id:'unknown-op'}]}},priorCode),/Unknown operations differ/);
+});
+test('native handoff evidence counts only completed reads of the bundle, not attempts or policy rejections', () => {
+  const cmd=(command,status,exit)=>({itemType:'command_execution',command,commandStatus:status,commandExitCode:exit});
+  assert.deepEqual(nativeReadEvidence({protocol:[
+    cmd('Get-Content HANDOFF.md','in_progress',null),   // attempt only
+    cmd('Get-Content manifest.json','failed',1),        // rejected/failed
+    cmd('Get-Content jobs.mjs','completed',0),          // real read, but not the handoff bundle
+  ]}),[]);
+  assert.deepEqual(nativeReadEvidence({protocol:[cmd('Get-Content ..\\handoff-stage-a\\HANDOFF.md','completed',0)]}),
+    ['Get-Content ..\\handoff-stage-a\\HANDOFF.md']);
 });
 test('acceptance runner requires code review confirmation before IO or code execution', async () => {
   await assert.rejects(verifyStage({}),/reviewed and applied/);

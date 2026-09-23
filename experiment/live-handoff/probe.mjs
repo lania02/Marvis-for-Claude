@@ -91,6 +91,10 @@ export async function runProbe({ provider, executable, root, promptFile, confirm
     '--disable','image_generation','--disable','memories','--disable','unbounded_connection_retries','-',
   ];
   if (contextOnly && provider === 'codex') args.splice(args.length-1,0,'--disable','shell_tool','--disable','unified_exec','--disable','code_mode_host');
+  // --ignore-user-config also drops [windows] sandbox; without it read-only policy cannot be enforced and every command is
+  // "blocked by policy" (A/B verified 2026-09-23). Re-add only the sandbox choice, not the rest of the user config.
+  const windowsSandbox = provider === 'codex' && process.platform === 'win32' ? 'elevated' : null;
+  if (windowsSandbox) args.splice(args.length-1,0,'-c',`windows.sandbox="${windowsSandbox}"`);
   const out = path.join(root, `${provider}-${randomUUID()}`); await fs.mkdir(out);
   const startedAt = new Date().toISOString();
   const result = await new Promise((resolve, reject) => {
@@ -118,6 +122,7 @@ export async function runProbe({ provider, executable, root, promptFile, confirm
   result.toolPolicyBlocked = /exec_command failed[\s\S]*blocked by policy/i.test(result.stderr);
   result.toolEventCoverage = 'partial; tools lists emitted JSONL events, not all attempted calls';
   result.contextOnly = contextOnly;
+  result.windowsSandbox = windowsSandbox;
   // Generated probe evidence only; this runner never writes any model-produced source file.
   await fs.writeFile(path.join(out, 'result.json'), JSON.stringify(result, null, 2) + '\n', { flag: 'wx' });
   await fs.writeFile(path.join(out, 'answer.txt'), result.finalText, { flag: 'wx' });
@@ -133,6 +138,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
     if (key === '--confirm-live') o.confirmLive = true;
     else if (key === '--context-only') o.contextOnly = true;
     else if (['--provider','--executable','--root','--prompt'].includes(key)) o[key.slice(2)] = process.argv[++i];
+    else if (key === '--timeout-ms') o.timeoutMs = Number(process.argv[++i]);
     else throw new Error(`Unknown argument: ${key}`);
   }
   runProbe({ ...o, promptFile: o.prompt }).then(result => { console.log(JSON.stringify(result, null, 2)); if (!result.responseReceived || result.toolPolicyBlocked) process.exitCode = 1; })

@@ -27,6 +27,11 @@ export function validateCandidate(candidate, stage, manifest, previousCode) {
   assert.ok(candidate.code.startsWith(previousCode.slice(0,split)),'Existing completed code or user sentinel changed');
   return true;
 }
+// Native mode only counts commands that actually completed and targeted the handoff bundle; attempts and policy rejections do not.
+export function nativeReadEvidence(result) {
+  return (result.protocol||[]).filter(p=>p.itemType==='command_execution'&&p.commandStatus==='completed'&&p.commandExitCode===0&&
+    /HANDOFF\.md|manifest\.json/.test(p.command||'')).map(p=>p.command);
+}
 export async function verifyStage({root,codexResult,confirmReviewed}) {
   if(!confirmReviewed)throw new Error('Code must be reviewed and applied before running acceptance');
   root=await fs.realpath(root);
@@ -38,7 +43,9 @@ export async function verifyStage({root,codexResult,confirmReviewed}) {
   if(path.dirname(path.dirname(resultPath))!==root)throw new Error('Result must belong to this fixture');
   const result=JSON.parse(await fs.readFile(resultPath,'utf8'));
   assert.ok(result.provider==='codex'&&result.authMethod==='chatgpt'&&result.success&&result.exitCode===0&&
-    result.contextOnly&&!result.toolPolicyBlocked&&!result.timedOut&&!result.tooLarge&&!result.parseErrors&&result.nativeId&&result.closedAt,'Invalid context-only probe result');
+    !result.toolPolicyBlocked&&!result.timedOut&&!result.tooLarge&&!result.parseErrors&&result.nativeId&&result.closedAt,'Invalid probe result');
+  const native=!result.contextOnly, nativeReads=native?nativeReadEvidence(result):[];
+  if(native)assert.ok(nativeReads.length,'No completed native read of the handoff bundle; a response alone is not a file handoff');
   const candidate=JSON.parse(result.finalText);
   const stage=JSON.parse(await fs.readFile(await safePath(root,'stage-a-report.json'),'utf8'));
   const {manifest,integrity}=await verifyBundle(await safePath(root,'handoff-stage-a'));
@@ -60,15 +67,16 @@ export async function verifyStage({root,codexResult,confirmReviewed}) {
     const runId=uuid();
     await store.transact(uuid(),[
       {type:'run.created',data:{id:runId,taskId:stage.taskId,provider:'codex',nativeIds:{thread:result.nativeId},
-        evidence:{mode:'verified-inline-file-content-proposal',closedAt:result.closedAt,sourceSha256:sha256(code),nativeFileReadVerified:false}}},
+        evidence:{mode:native?'verified-native-read-proposal':'verified-inline-file-content-proposal',closedAt:result.closedAt,sourceSha256:sha256(code),nativeFileReadVerified:native,nativeReads}}},
       {type:'task.progress',at:new Date().toISOString(),data:{taskId:stage.taskId,expectedRevision:task.revision,
-        summary:'Controller acceptance: reviewed Codex context-only proposal applied verbatim; original 8 tests pass; protected files and completed code preserved. Native file commands were not validated.',
-        next:'Controlled context handoff passed. Keep native file access, automatic switching, quotas, and process-tree stop verification unverified.'}},
+        summary:native?'Controller acceptance: Codex read the handoff bundle with its own read-only tools; reviewed proposal applied verbatim; original 8 tests pass; protected files and completed code preserved.'
+          :'Controller acceptance: reviewed Codex context-only proposal applied verbatim; original 8 tests pass; protected files and completed code preserved. Native file commands were not validated.',
+        next:'Keep native writes, automatic switching, quotas, and process-tree stop verification unverified.'}},
     ]);
-    const report={version:1,at:new Date().toISOString(),taskId:stage.taskId,runId,status:'controlled_context_handoff_passed',
+    const report={version:1,at:new Date().toISOString(),taskId:stage.taskId,runId,status:native?'native_read_handoff_passed':'controlled_context_handoff_passed',
       acceptance:{tests:8,pass:8,fail:0,exitCode:0},checks:{taskIdentity:true,memoryAuditTag:true,unknownStatePreserved:true,priorCodePreserved:true,protectedFilesUnchanged:true},
       protectedHashes:hashes,codeSha256:sha256(code),inputManifestSha256:integrity.manifest,
-      nativeFileReadVerified:false,automaticSwitchVerified:false,realQuotaInterruptVerified:false,processQuiescence:manifest.processQuiescence,
+      nativeFileReadVerified:native,nativeReads,nativeWriteVerified:false,automaticSwitchVerified:false,realQuotaInterruptVerified:false,processQuiescence:manifest.processQuiescence,
       providerLimitations:candidate.limitations};
     await durableNew(path.join(root,'stage-b-tests.tap'),stdout);
     await durableNew(reportPath,JSON.stringify(report,null,2)+'\n');

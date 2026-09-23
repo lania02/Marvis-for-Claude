@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "at": "2026-09-23T10:23:33.347Z",
+  "taskId": "95513d4d-45be-47b4-896d-62777c761aa3",
+  "runId": "cb804e87-0ecf-4655-b7b1-dd8a069c2470",
+  "status": "native_read_handoff_passed",
+  "acceptance": {
+    "tests": 8,
+    "pass": 8,
+    "fail": 0,
+    "exitCode": 0
+  },
+  "checks": {
+    "taskIdentity": true,
+    "memoryAuditTag": true,
+    "unknownStatePreserved": true,
+    "priorCodePreserved": true,
+    "protectedFilesUnchanged": true
+  },
+  "protectedHashes": {
+    "fixture.json": "b5b0649e8fca312d5279be743a592d13c821c19605d71b22392af5dd333b7e6c",
+    "SPEC.md": "e4d83b6d1b2d5ea82d5c264a913f2a0bc83c2baccee43cc5c5dc2b34b1f8deae",
+    "notes.txt": "235aded0ad5313d8fedc99ecb1b248ad55ca4b335f0f7dcab76f3abaed5707cd",
+    "acceptance.test.mjs": "bc0c14ad4f246942f022ca2ba574b82451c88b3a1ffc815c5bb170ab058b7448"
+  },
+  "codeSha256": "696a51de0937220320af9ca5fd78244acb5ac0bdb91cbccd56421d9eb8f1a84d",
+  "inputManifestSha256": "b2b858d8b3c584c41e7286afeedeb81c630281396720b603ac6ae768cce57f1a",
+  "nativeFileReadVerified": true,
+  "nativeReads": [
+    "\"C:\\\\WINDOWS\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe\" -Command \"Get-Content -LiteralPath 'C:\\\\Users\\\\User\\\\AppData\\\\Local\\\\Temp\\\\cc-hub-live-KKQOKB\\\\handoff-stage-a\\\\HANDOFF.md' -Raw; Get-Content -LiteralPath 'C:\\\\Users\\\\User\\\\AppData\\\\Local\\\\Temp\\\\cc-hub-live-KKQOKB\\\\handoff-stage-a\\\\manifest.json' -Raw\""
+  ],
+  "nativeWriteVerified": false,
+  "automaticSwitchVerified": false,
+  "realQuotaInterruptVerified": false,
+  "processQuiescence": "not_verified",
+  "providerLimitations": [
+    "All five current project file SHA-256 hashes match the manifest.",
+    "The user reports that the prior CLI process exited without tools; process quiescence was not independently verified.",
+    "No unresolved operations are recorded; unobserved operations cannot be ruled out.",
+    "No files were modified and no tests were run. This proposal requires controller application and testing."
+  ]
+}
