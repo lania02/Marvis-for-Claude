@@ -253,9 +253,12 @@ async function sendPrompt() {
       body: JSON.stringify({ sessionId: selected, prompt: text }),
     });
     const j = await r.json();
-    if (!r.ok) $("#pb-status").textContent = t("ui.pb.sendFail", { err: j.error || r.status });
-    else Office.say("root", t("ui.pb.received"), { prio: 3, ms: 2500 });
+    if (!r.ok) {
+      input.value = text; // 失败时还原,不让用户丢掉输入
+      $("#pb-status").textContent = t("ui.pb.sendFail", { err: j.error || r.status });
+    } else Office.say("root", t("ui.pb.received"), { prio: 3, ms: 2500 });
   } catch {
+    input.value = text;
     $("#pb-status").textContent = t("ui.pb.netErr");
   }
 }

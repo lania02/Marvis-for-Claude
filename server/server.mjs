@@ -114,6 +114,15 @@ const manager = createManager((kind, data) => {
 }, { port: PORT });
 
 const isLocal = (req) => ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress);
+
+// 防 CSRF / DNS rebinding:只查回环地址不够——用户浏览器里任何网页发出的请求也来自 127.0.0.1。
+// 浏览器跨站请求必带 Origin;DNS rebinding 时 Host 是攻击者域名。hook / MCP 等非浏览器客户端不带 Origin,放行。
+const OK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]", HOST].map((h) => `${h}:${PORT}`));
+function trusted(req) {
+  if (!OK_HOSTS.has(req.headers.host)) return false;
+  const origin = req.headers.origin;
+  return !origin || OK_HOSTS.has(origin.replace(/^http:\/\//, ""));
+}
 const validSid = (s) => typeof s === "string" && /^[0-9a-f-]{8,40}$/i.test(s);
 
 function json(res, code, obj) {
@@ -158,6 +167,7 @@ function readBody(req) {
 }
 
 const server = http.createServer(async (req, res) => {
+  if (!trusted(req)) return json(res, 403, { error: "forbidden_origin" });
   const url = req.url.split("?")[0];
 
   // hook 事件采集
@@ -195,7 +205,6 @@ const server = http.createServer(async (req, res) => {
       "content-type": "text/event-stream",
       "cache-control": "no-cache",
       connection: "keep-alive",
-      "access-control-allow-origin": "*",
     });
     res.write(`retry: 2000\n\n`);
     res.write(`data: ${JSON.stringify(helloMsg())}\n\n`);
@@ -353,7 +362,8 @@ const server = http.createServer(async (req, res) => {
       return json(res, 400, { error: "bad_json" });
     }
     if (!validSid(sessionId)) return json(res, 400, { error: "bad_session_id" });
-    prompt = String(prompt || "").slice(0, 8000);
+    prompt = String(prompt || "");
+    if (prompt.length > 8000) return json(res, 413, { error: "prompt_too_long" }); // 不静默截断
     if (!prompt.trim()) return json(res, 400, { error: "empty_prompt" });
     const r = manager.sendPrompt(sessionId, prompt);
     return json(res, r.ok ? 200 : r.code, r);
