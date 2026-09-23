@@ -1,0 +1,84 @@
+// Offline acceptance after operator review/application. A successful CLI response is not task completion.
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { pathToFileURL } from 'node:url';
+import { verifyPreserved } from './package-stage.mjs';
+import { verifyBundle } from '../../server/hub/checkpoints.mjs';
+import { safePath } from '../../server/hub/workspace.mjs';
+import { durableNew } from '../../server/hub/store.mjs';
+import { projectStore } from '../../server/hub/projects.mjs';
+import { sha256, uuid } from '../../server/hub/core.mjs';
+const exec=promisify(execFile);
+
+export function validateCandidate(candidate, stage, manifest, previousCode) {
+  assert.ok(candidate && typeof candidate.code==='string' && candidate.code.trim(), 'Missing code proposal; transport success is not handoff success');
+  assert.equal(candidate.taskId,stage.taskId,'Wrong logical task');
+  assert.equal(candidate.auditTag,stage.auditTag,'Shared memory not recovered');
+  assert.equal(candidate.processQuiescence,manifest.processQuiescence,'Process uncertainty was lost');
+  assert.deepEqual(candidate.unknownOperationIds,manifest.context.unresolved.map(o=>o.id),'Unknown operations differ');
+  assert.ok(typeof candidate.remainingBefore==='string' && candidate.remainingBefore.includes('summarizeJobs'),'Remaining work not identified');
+  assert.ok(Array.isArray(candidate.limitations)&&candidate.limitations.length,'Missing limitations');
+  const split=previousCode.indexOf('export function summarizeJobs(inputs)');
+  assert.ok(split>0,'Unexpected fixture source');
+  assert.ok(candidate.code.startsWith(previousCode.slice(0,split)),'Existing completed code or user sentinel changed');
+  return true;
+}
+export async function verifyStage({root,codexResult,confirmReviewed}) {
+  if(!confirmReviewed)throw new Error('Code must be reviewed and applied before running acceptance');
+  root=await fs.realpath(root);
+  const temp=await fs.realpath(os.tmpdir()),rel=path.relative(temp,root);
+  if(rel.startsWith('..')||path.isAbsolute(rel)||!path.basename(root).startsWith('cc-hub-live-'))throw new Error('Expected temporary fixture');
+  const reportPath=await safePath(root,'stage-b-report.json',{missing:true});
+  if(await fs.stat(reportPath).then(()=>true).catch(e=>{if(e.code==='ENOENT')return false;throw e;}))throw new Error('Verification already recorded; inspect it rather than overwrite');
+  const resultPath=await fs.realpath(codexResult);
+  if(path.dirname(path.dirname(resultPath))!==root)throw new Error('Result must belong to this fixture');
+  const result=JSON.parse(await fs.readFile(resultPath,'utf8'));
+  assert.ok(result.provider==='codex'&&result.authMethod==='chatgpt'&&result.success&&result.exitCode===0&&
+    result.contextOnly&&!result.toolPolicyBlocked&&!result.timedOut&&!result.tooLarge&&!result.parseErrors&&result.nativeId&&result.closedAt,'Invalid context-only probe result');
+  const candidate=JSON.parse(result.finalText);
+  const stage=JSON.parse(await fs.readFile(await safePath(root,'stage-a-report.json'),'utf8'));
+  const {manifest,integrity}=await verifyBundle(await safePath(root,'handoff-stage-a'));
+  assert.equal(manifest.id,stage.checkpointId);
+  const previousCode=await fs.readFile(await safePath(root,'handoff-stage-a/files/jobs.mjs'),'utf8');
+  validateCandidate(candidate,stage,manifest,previousCode);
+  const project=await safePath(root,'project');
+  const hashes=await verifyPreserved(project);
+  assert.deepEqual(hashes,stage.protectedHashes);
+  const code=await fs.readFile(await safePath(project,'jobs.mjs'),'utf8');
+  assert.equal(code.trimEnd(),candidate.code.trimEnd(),'Applied code differs from reviewed proposal');
+  // Only the explicitly reviewed synthetic module is executed; the fixed tests are hash-protected.
+  const {stdout}=await exec(process.execPath,['--test','--test-reporter=tap','acceptance.test.mjs'],{cwd:project,windowsHide:true,timeout:15000,maxBuffer:200000});
+  assert.match(stdout,/^# tests 8$/m);assert.match(stdout,/^# pass 8$/m);assert.match(stdout,/^# fail 0$/m);
+  const {store}=await projectStore(project);
+  try {
+    const task=store.snapshot().tasks[stage.taskId];
+    assert.equal(task.revision,manifest.context.task.revision,'Task changed since handoff');
+    const runId=uuid();
+    await store.transact(uuid(),[
+      {type:'run.created',data:{id:runId,taskId:stage.taskId,provider:'codex',nativeIds:{thread:result.nativeId},
+        evidence:{mode:'verified-inline-file-content-proposal',closedAt:result.closedAt,sourceSha256:sha256(code),nativeFileReadVerified:false}}},
+      {type:'task.progress',at:new Date().toISOString(),data:{taskId:stage.taskId,expectedRevision:task.revision,
+        summary:'Controller acceptance: reviewed Codex context-only proposal applied verbatim; original 8 tests pass; protected files and completed code preserved. Native file commands were not validated.',
+        next:'Controlled context handoff passed. Keep native file access, automatic switching, quotas, and process-tree stop verification unverified.'}},
+    ]);
+    const report={version:1,at:new Date().toISOString(),taskId:stage.taskId,runId,status:'controlled_context_handoff_passed',
+      acceptance:{tests:8,pass:8,fail:0,exitCode:0},checks:{taskIdentity:true,memoryAuditTag:true,unknownStatePreserved:true,priorCodePreserved:true,protectedFilesUnchanged:true},
+      protectedHashes:hashes,codeSha256:sha256(code),inputManifestSha256:integrity.manifest,
+      nativeFileReadVerified:false,automaticSwitchVerified:false,realQuotaInterruptVerified:false,processQuiescence:manifest.processQuiescence,
+      providerLimitations:candidate.limitations};
+    await durableNew(path.join(root,'stage-b-tests.tap'),stdout);
+    await durableNew(reportPath,JSON.stringify(report,null,2)+'\n');
+    return report;
+  } finally {await store.close();}
+}
+if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href) {
+  const o={};for(let i=2;i<process.argv.length;i++){
+    const k=process.argv[i];if(k==='--root')o.root=process.argv[++i];else if(k==='--codex-result')o.codexResult=process.argv[++i];
+    else if(k==='--confirm-reviewed-code')o.confirmReviewed=true;else throw new Error('Unknown argument');
+  }
+  verifyStage(o).then(r=>console.log(JSON.stringify(r,null,2))).catch(e=>{console.error(e.message);process.exitCode=1;});
+}

@@ -1,0 +1,55 @@
+# 原生 CLI 接班验收探针（实验，不是生产适配器）
+
+本目录准备公开合成测试题并进行受控原生 CLI 探针。**真实调用必须先获得用户授权**，不会在 `npm test` 中执行，也不自动登录、切换模型/供应商或使用 API 付费兜底。
+
+## 当前实测状态
+
+2026-09-20：Claude 经用户重登录后成功。受控上下文路径已通过 8 项原始验收；原生文件读取被本机策略拒绝，没有提升权限。实际通过的是包原文输入、控制层审核应用代码建议的路径。详见 [最新验证报告](../../docs/validation/2026-09-20-context-handoff.md)。
+
+## 准备与运行
+
+```powershell
+# 只创建一个新的临时合成项目，不调用模型。
+node experiment/live-handoff/prepare.mjs
+```
+
+记录返回的 root，确认可执行文件路径、认证类型及授权后，才运行下面的模板（路径需替换为实际值）：
+
+```powershell
+node experiment/live-handoff/probe.mjs --provider claude `
+  --executable 'C:\实际路径\claude.exe' --root 'C:\实际临时目录\cc-hub-live-xxxx' `
+  --prompt claude-prompt.txt --confirm-live
+
+node experiment/live-handoff/probe.mjs --provider codex `
+  --executable 'C:\实际路径\codex.exe' --root 'C:\实际临时目录\cc-hub-live-xxxx' `
+  --prompt codex-probe.txt --confirm-live
+```
+
+`claude-prompt.txt` 要求只实现 normalizeJob，保留另一半 TODO，不生成交接总结。`codex-probe.txt` **只检查连通性**，不是接班提示词。Claude 成功后还需要控制层审核代码、应用到隔离项目、运行阶段测试、通过 Hub 创建真实交接包，再构造接班请求；不要把单独的 Codex 成功当作接班成功。
+
+## 已增加的控制层步骤
+
+1. `package-stage.mjs --root ROOT --claude-result RESULT_JSON --confirm-reviewed-code --confirm-synthetic-share`：仅在人工审核并应用阶段 A 代码后运行；验证来源/保护文件/4 个预期失败，再初始化合成项目 Hub 并导出阶段包。生成 `codex-handoff-prompt.txt`。
+2. 原生读取若受策略限制，保留失败证据；不添加权限绕过。已授权的数据输入场景可以运行 `context-input.mjs --root ROOT`，在校验包及当前文件后生成 `codex-inline-handoff-prompt.txt`。这不是原生文件读取验收。
+3. 对纯内容输入调用 probe 时追加 `--context-only`，进一步关闭 shell/执行工具，并使用新生成的 prompt 文件。
+4. 人工审核并应用阶段 B 建议后，运行 `verify-stage.mjs --root ROOT --codex-result RESULT_JSON --confirm-reviewed-code`，校验任务/记忆/已有代码及原测试，保存最终报告。
+
+以上脚本均不自动应用模型源代码。完成记录只写入测试项目 Hub，不代表办公室生产任务已经迁移。重复执行已完成的封装/验收步骤会拒绝或产生冲突，应先检查已有记录，不能删除现场强行重跑。
+
+probe 的 `responseReceived` 只表示收到了正常原生响应；`taskVerified` 默认 false。即使模型正常报告“无法读取文件”，也不能标记任务成功。`toolEventCoverage` 明示 JSONL 记录可能不覆盖所有工具尝试，应结合 stderr 和专用验收。
+
+fixture 的基线验收有 8 个用例，预期只有用户哨兵保留用例通过、另 7 个因 TODO 失败。此套“故意未实现”的验收题不纳入产品的 `npm test`。
+
+## 边界
+
+- Claude 使用 safe-mode、禁用全部内建工具/自定义能力、非持久化会话；不使用会禁用订阅 OAuth 的 bare 模式。
+- Codex 使用 read-only sandbox、忽略用户 config/rules、禁用插件/hooks/多 agent 等；prompt 要求不调用工具。实际 tools 列表必须单独检查，不能只相信提示词。
+- 子进程环境移除 API key 和自定义供应商覆盖变量，不改父环境、不复制认证文件；每次先检查 CLI 认证类型。但“本地显示已登录”不证明服务器仍接受 token。
+- CLI 使用订阅登录不代表可以承诺账单金额；本实验只报告返回的 usage，不伪造费用或额度余额。
+- 每轮输出保存在新建的 provider-UUID 目录中，保留协议类型、结果、使用量和失败原因。过滤思考内容与常见凭据/邮箱；这不是完备的数据防泄漏工具。
+- runner 不将模型输出写入源文件。代码建议仍须审核，并由控制层通过受限编辑应用。
+- 超时只终止本次持有的直接子进程实例，不宣称已清理整个子进程树。发生超时/不确定状态不能继续放行写入者。
+- 当前上限为每次 120 秒、stdout 4 MiB；上游 CLI 可能自行重试。实验不实现重试循环或供应商自动轮换。
+- `server/providers/failures.mjs` 只做保守分类，不授权重试/路由。401 不当作 weekly 用量耗尽；429 也不能推导重置时间。
+
+继续文件接班时，要保留原始测试、notes.txt 及 USER_SENTINEL 的哈希。不得为使验收通过而更改测试/目标，也不得在 Claude 未完成第一步时由控制层编造一份“Claude 已完成”的代码。

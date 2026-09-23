@@ -107,6 +107,8 @@ CC可视化/
 
 ## 已知边界 / 下一步
 
+跨供应商接力正在开发：已增加独立的离线 Agent Hub CLI，可记录任务/记忆并导出带哈希的交接包。运行 `node hub.mjs --help`；验证运行 `npm test`。它不占端口，不自动调用模型，尚未接入办公室 UI 或实现自动切换。详见 [V0 使用说明](docs/agent-hub-v0.md)、[实现进度](docs/agent-hub-progress.md) 和 [完整计划](docs/agent-hub-execution-plan.md)。
+
 - `Agent` 派活的 `tool_use_id` 与子 agent 的 `agent_id` 暂未强关联（按时序/父子层级展示，已够用）；如需精确连线，可读 `SubagentStop` 的 transcript 做匹配。
 - 驻场会话休眠后用 `--resume` 唤醒会分叉出新 `session_id`（楼层里出现新房间继续对话,旧房间保留历史）。
 - 路线图：① DAG / 时间线视图切换（信息密度更高）；② token / 耗时统计面板；③ 打包成 Claude Code 插件（`hooks/hooks.json` 已就绪，可直接放进插件的 `hooks/` 目录）。

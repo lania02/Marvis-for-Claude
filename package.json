@@ -7,7 +7,9 @@
   "scripts": {
     "start": "node server/server.mjs",
     "install-hooks": "node install.mjs",
-    "uninstall-hooks": "node install.mjs --uninstall"
+    "uninstall-hooks": "node install.mjs --uninstall",
+    "hub": "node hub.mjs",
+    "test": "node --test tests/*.test.mjs"
   },
   "engines": { "node": ">=18" }
 }

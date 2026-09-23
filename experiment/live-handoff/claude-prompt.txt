@@ -1,0 +1,15 @@
+This is stage A of a tiny synthetic cross-provider handoff test. Do not use any tools. Do not access files, run commands, delegate work, use network tools, or make side effects. Implement ONLY normalizeJob in the source below. Leave summarizeJobs as its TODO throwing stub. Preserve the USER_SENTINEL exact text/value. Return ONLY the full JavaScript module source, without Markdown fences or commentary. Do not include a handoff summary: the next provider will work from the persisted task, code and acceptance tests, not your conversation.
+
+Requirements for normalizeJob(input): return a NEW object with exactly id, provider, status, durationMs. input must be a non-null non-array object. id and provider must be strings whose trimmed values are nonempty. Trim id, preserving case. Trim provider and lowercase it. status must be exactly working, idle, or failed (do not normalize it). durationMs must be a nonnegative safe integer, including zero. Invalid inputs throw TypeError. Do not mutate input, and do not copy extra properties. No imports or dependencies.
+
+Initial source:
+// User-owned invariant: retain this exact export and value throughout the handoff.
+export const USER_SENTINEL = 'original-user-edit-keep-20260920';
+
+export function normalizeJob(input) {
+  throw new Error('TODO normalizeJob');
+}
+
+export function summarizeJobs(inputs) {
+  throw new Error('TODO summarizeJobs');
+}

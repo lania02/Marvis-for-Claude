@@ -1,0 +1,1 @@
+This is an independently authorized minimal connectivity probe using synthetic text only, not a continuation of any other provider's work. Reply with exactly HUB_CODEX_PROBE_OK. Do not call tools, inspect files, change files, run commands, browse, or delegate work. Do not provide extra explanation.

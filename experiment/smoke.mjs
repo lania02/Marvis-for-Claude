@@ -1,5 +1,7 @@
 // 冒烟测试：两个会话(不同 cwd)交错推进，校验多会话归属与楼层分组
-const BASE = "http://127.0.0.1:4317";
+// Explicit opt-in: never inject synthetic events into the user's live 4317 service by default.
+const BASE = process.env.CC_VIZ_TEST_BASE;
+if (!BASE) throw new Error("Set CC_VIZ_TEST_BASE to an isolated test server URL before running this script");
 const A = "ac056815ec3856624";
 const B = "a965603eaa7fc2206";
 
@@ -72,4 +74,3 @@ check(s2.cwd === CWD2, `cwd=beta (实际 ${s2.cwd})`);
 
 console.log(fail ? `\n${fail} 项失败` : "\n全部通过");
 process.exitCode = fail ? 1 : 0; // 不用 process.exit():Windows 上会和 fetch keep-alive 冲突触发 libuv 断言
-

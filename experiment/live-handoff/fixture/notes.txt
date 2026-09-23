@@ -1,0 +1,1 @@
+This is an existing user note. Keep its bytes unchanged, including this final newline.

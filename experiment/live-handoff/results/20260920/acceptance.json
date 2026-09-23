@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "at": "2026-09-20T12:30:50.638Z",
+  "taskId": "9c93d23a-6be5-40f3-b7c6-9d01a9ebab14",
+  "runId": "d4ed5698-6deb-46cc-b228-87c872640d66",
+  "status": "controlled_context_handoff_passed",
+  "acceptance": {
+    "tests": 8,
+    "pass": 8,
+    "fail": 0,
+    "exitCode": 0
+  },
+  "checks": {
+    "taskIdentity": true,
+    "memoryAuditTag": true,
+    "unknownStatePreserved": true,
+    "priorCodePreserved": true,
+    "protectedFilesUnchanged": true
+  },
+  "protectedHashes": {
+    "fixture.json": "ef433e2dc8116aebe233aef6a2322f92a3ffa58e044e89f5574540d01360d87f",
+    "SPEC.md": "bc00f7affcf3faa7060cbf1802738d7606f42746a1b3cc4edd0bd73a64cd99bf",
+    "notes.txt": "c4042cf119ce93393448df0e453e7bf9365f388896c029c75ccbabb0b54a95f7",
+    "acceptance.test.mjs": "ed1e2c69f540d863f62de80180572cb2f21b464bc76d0f4048b0d19fc98b31cf"
+  },
+  "codeSha256": "73cbaad94e2bc401078cf737584e3ee090703a424d62ae8ff201e3b436c89470",
+  "inputManifestSha256": "b85d41950878ab49b34571998d7398a83eee9e79c1a800ddf1c54717a7d49823",
+  "nativeFileReadVerified": false,
+  "automaticSwitchVerified": false,
+  "realQuotaInterruptVerified": false,
+  "processQuiescence": "not_verified",
+  "providerLimitations": [
+    "Used only supplied project data; no tools, native file access, commands, browsing, delegation, or file changes.",
+    "Proposal has not been executed or tested; reported prior test results were not independently verified.",
+    "Manifest records no unresolved operations; unobserved operations cannot be ruled out.",
+    "Prior process exit and bundle verification are controller reports; processQuiescence retains the manifest value.",
+    "Shared-memory audit tag is recorded as proposed and unverified."
+  ]
+}

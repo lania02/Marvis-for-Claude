@@ -141,6 +141,8 @@ CC可视化/
 
 ## Known boundaries / next steps
 
+Cross-provider handoff is in development. The standalone offline Agent Hub CLI records tasks/memory and exports hash-checked handoff bundles: `node hub.mjs --help`; run checks with `npm test`. It uses no HTTP port and makes no model calls. Office UI integration, native handoff validation and automatic switching are not implemented. See the [V0 guide](docs/agent-hub-v0.md), [implementation status](docs/agent-hub-progress.md) and [full plan](docs/agent-hub-execution-plan.md) (Chinese).
+
 - The `tool_use_id` of an `Agent` dispatch isn't strongly linked to the sub-agent's `agent_id` yet (shown by timing / parent-child hierarchy, which is enough); for precise wiring, read the `SubagentStop` transcript to match.
 - After a resident session sleeps, waking via `--resume` forks a new `session_id` (a new room appears in the floor to continue the conversation; the old room keeps its history).
 - Roadmap: ① DAG / timeline view toggle (higher info density); ② token / duration stats panel; ③ package as a Claude Code plugin (`hooks/hooks.json` is ready, drop it into the plugin's `hooks/` dir).
