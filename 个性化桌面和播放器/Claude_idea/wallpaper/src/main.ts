@@ -1,75 +1,55 @@
-// P0 skeleton: proves the pipeline end to end (bridge → clock → ephemeris → WebGL2 → frame scheduler).
-// Rendering is a placeholder sky driven by the real sun altitude; P2 replaces it with the window scene.
+// Entry: role detection → the window scene (内屏) or, until P5, a placeholder for the instrument (外屏).
 import { installShim } from './we/shim';
 import { installBridge, onWE } from './we/bridge';
+import { WindowScene } from './window/scene';
 import { skyAt } from './astro/ephemeris';
 
 if (__DEV__) installShim();
-const { hasWE } = installBridge();          // must run synchronously at load
+installBridge();                                   // must run synchronously at load
 
 const canvas = document.getElementById('stage') as HTMLCanvasElement;
-const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: false });
-if (!gl) {
-  document.body.innerHTML = '<p style="color:#EEF1EC;font:16px serif;padding:2em">WebGL2 不可用：壁纸无法渲染。</p>';
-  throw new Error('WebGL2 unavailable');   // fail loud
-}
+const overlay = document.createElement('canvas');
+overlay.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none';
+document.body.appendChild(overlay);
+const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, premultipliedAlpha: true });
+if (!gl) { document.body.innerHTML = '<p style="color:#EEF1EC;font:16px serif;padding:2em">WebGL2 不可用：壁纸无法渲染。</p>'; throw new Error('WebGL2 unavailable'); }
 
-const state = { paused: false, fpsCap: 30, role: 'auto' as string, debug: false };
+const cfg = { role: 'auto', fpsCap: 30, paused: false };
+const roleOf = () => (cfg.role !== 'auto' ? cfg.role : screen.width / screen.height < 1.7 ? 'window' : 'instrument');
+let storage: Storage | null = null; try { storage = window.localStorage; } catch { storage = null; }
+const scene = new WindowScene(gl, overlay.getContext('2d')!, undefined, storage);
+
 onWE(e => {
-  if (e.type === 'paused') state.paused = e.paused;
-  if (e.type === 'general' && e.fps) state.fpsCap = e.fps;
-  if (e.type === 'props') { state.role = String(e.props.role ?? state.role); state.debug = Boolean(e.props.debug ?? state.debug); }
+  if (e.type === 'paused') { cfg.paused = e.paused; scene.paused = e.paused; }
+  if (e.type === 'general' && e.fps) cfg.fpsCap = e.fps;
+  if (e.type === 'props') { if (e.props.role) cfg.role = String(e.props.role); if ('focus' in e.props) scene.focus = Boolean(e.props.focus); }
 });
 
-const resolveRole = () => state.role !== 'auto' ? state.role : (screen.width / screen.height < 1.7 ? 'window' : 'instrument');
-
-const vs = `#version 300 es
-in vec2 p; out vec2 uv; void main(){ uv = p * .5 + .5; gl_Position = vec4(p, 0., 1.); }`;
-const fs = `#version 300 es
-precision highp float; in vec2 uv; out vec4 o; uniform vec3 zen, hor;
-void main(){ o = vec4(mix(hor, zen, pow(uv.y, .8)), 1.); }`;
-function compile(type: number, src: string) {
-  const s = gl!.createShader(type)!; gl!.shaderSource(s, src); gl!.compileShader(s);
-  if (!gl!.getShaderParameter(s, gl!.COMPILE_STATUS)) throw new Error(gl!.getShaderInfoLog(s) ?? 'shader');
-  return s;
-}
-const prog = gl.createProgram()!;
-gl.attachShader(prog, compile(gl.VERTEX_SHADER, vs)); gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fs));
-gl.bindAttribLocation(prog, 0, 'p'); gl.linkProgram(prog);
-const vbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
-gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-
-const hex = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
-const DAY = { zen: hex('#2F6682'), hor: hex('#7FA6A8') }, DUSK = { zen: hex('#3A4E6A'), hor: hex('#C79A6B') }, NIGHT = { zen: hex('#0E1824'), hor: hex('#1C2E44') };
-const sstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const mixv = (a: number[], b: number[], t: number) => a.map((v, i) => v + (b[i] - v) * t);
-
 function resize() {
-  const dpr = Math.min(2, devicePixelRatio || 1);
-  const w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
-  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  const dpr = Math.min(2, devicePixelRatio || 1), w = Math.round(innerWidth * dpr), h = Math.round(innerHeight * dpr);
+  for (const c of [canvas, overlay]) if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  scene.resize(w, h);
 }
+addEventListener('resize', resize); resize();
+const px = (e: MouseEvent) => [e.clientX * (canvas.width / innerWidth), e.clientY * (canvas.height / innerHeight)] as const;
+let down: { x: number; y: number; t: number } | null = null;
+addEventListener('mousedown', e => { const [x, y] = px(e); down = { x, y, t: performance.now() }; scene.input('down', x, y); });
+addEventListener('mouseup', e => { const [x, y] = px(e); if (down && performance.now() - down.t < 300 && Math.hypot(x - down.x, y - down.y) < 8) scene.input('click', x, y); down = null; });
+addEventListener('mousemove', e => { const [x, y] = px(e); scene.input('down', x, y); }, { passive: true });
 
-function render() {
-  resize();
-  const h = skyAt(Date.now()).sunAlt;
-  const [a, b, t] = h >= -1 ? [DUSK, DAY, sstep(-1, 9, h)] : [NIGHT, DUSK, sstep(-9, -1, h)];
-  gl!.viewport(0, 0, canvas.width, canvas.height);
-  gl!.useProgram(prog);
-  gl!.uniform3fv(gl!.getUniformLocation(prog, 'zen'), mixv(a.zen, b.zen, t));
-  gl!.uniform3fv(gl!.getUniformLocation(prog, 'hor'), mixv(a.hor, b.hor, t));
-  gl!.drawArrays(gl!.TRIANGLES, 0, 3);
-}
-
-// Frame scheduler: setTimeout at the target interval, then one rAF to draw. Avoids a 90 Hz rAF subscription;
-// callbacks queued while WE is paused are dropped by the timestamp guard.
-let last = 0;
+// Frame scheduler: setTimeout at the state's target rate, then one rAF to draw (no 90 Hz rAF subscription).
+let last = performance.now();
 function tick() {
-  const now = performance.now();
-  if (!state.paused && now - last >= 1000 / state.fpsCap - 2) { last = now; render(); }
-  setTimeout(() => requestAnimationFrame(tick), state.paused ? 250 : 1000 / state.fpsCap);
+  const now = performance.now(), dt = Math.min(0.25, (now - last) / 1000); last = now;
+  if (roleOf() === 'window') { scene.update(dt); scene.render(); }
+  else placeholderInstrument();
+  const fps = cfg.paused ? 4 : Math.min(cfg.fpsCap, scene.state?.fps || 30);
+  setTimeout(() => requestAnimationFrame(tick), 1000 / fps);
 }
 requestAnimationFrame(tick);
 
-if (__DEV__) console.info('[metastable] dev build', { hasWE, role: resolveRole() });
+function placeholderInstrument() {
+  const h = skyAt(Date.now()).sunAlt, v = h > 0 ? 0.8 : 0.1;
+  gl!.bindFramebuffer(gl!.FRAMEBUFFER, null); gl!.viewport(0, 0, canvas.width, canvas.height);
+  gl!.clearColor(0.79 * v + 0.06, 0.84 * v + 0.1, 0.81 * v + 0.13, 1); gl!.clear(gl!.COLOR_BUFFER_BIT);
+}

@@ -8,6 +8,7 @@
     "noUncheckedIndexedAccess": false,
     "noEmit": true,
     "skipLibCheck": true,
+    "resolveJsonModule": true,
     "types": ["node"]
   },
   "include": ["src", "test", "globals.d.ts"]

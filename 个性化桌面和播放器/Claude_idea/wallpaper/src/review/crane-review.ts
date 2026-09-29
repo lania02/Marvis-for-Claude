@@ -134,22 +134,22 @@ let t0 = performance.now();
 function frameLoop() {
   const t = (performance.now() - t0) / 1000;
   // hero
-  { const { w, h } = fit(hero.cv); hero.r.resize(w, h); hero.r.begin(); hero.r.viewport(0, 0, w, h);
+  { const { w, h } = fit(hero.cv); hero.r.begin({ x: 0, y: 0, w, h });
     const d = 3.8, eye = heroPose === 'stand' ? [d * Math.cos(yaw), 0.2, d * Math.sin(yaw)] : camBelow(d, 0.87, yaw);
     const vp = mul(perspective(0.62, w / h, 0.1, 50), lookAt(eye, [0.05, heroPose === 'stand' ? -0.2 : 0, 0], [0, 1, 0]));
-    hero.r.draw(vp, rotY(0), poseBones(POSES[heroPose](t)), eye, LIGHTS[heroLight], 1); hero.r.finish(LIGHTS[heroLight].ink); }
+    hero.r.draw(0, vp, rotY(0), poseBones(POSES[heroPose](t)), eye, LIGHTS[heroLight], 1); hero.r.finish(LIGHTS[heroLight].ink, true); }
   // grid
-  { const cv = grid.cv, { w, h } = fit(cv), cb = cv.getBoundingClientRect(); grid.r.resize(w, h); grid.r.begin();
+  { const cv = grid.cv, { w, h } = fit(cv), cb = cv.getBoundingClientRect(); grid.r.begin({ x: 0, y: 0, w, h });
     let inst = 1;
     for (const c of CELLS) {
       const b = c.box.getBoundingClientRect(), x = Math.round((b.left - cb.left) * dpr), y = Math.round((cb.bottom - b.bottom) * dpr), s = Math.round(c.px * dpr);
-      grid.r.viewport(x, y, s, s);
+      grid.r.subViewport(x, y, s, s);
       const eye = camBelow(6.2, 0.87, 2.3), vp = mul(perspective(0.45, 1, 0.1, 50), lookAt(eye, [0.05, 0, 0], [0, 1, 0]));
-      grid.r.draw(vp, rotY(0.5), poseBones(POSES[c.pose](t + inst * 0.13)), eye, LIGHTS[c.light], inst++);
+      grid.r.draw(0, vp, rotY(0.5), poseBones(POSES[c.pose](t + inst * 0.13)), eye, LIGHTS[c.light], inst++);
     }
-    grid.r.finish([0.114, 0.137, 0.153, 0.85]); }
+    grid.r.finish([0.114, 0.137, 0.153, 0.85], true); }
   // flock
-  { const { w, h } = fit(flockGL.cv); fit(sky); flockGL.r.resize(w, h);
+  { const { w, h } = fit(flockGL.cv); fit(sky);
     const dt = 1 / 60; simAcc += dt / TIME_SCALE;
     while (simAcc >= sim.P.tau) { prevP = Float64Array.from(sim.p); sim.step(1.5); simAcc -= sim.P.tau; }
     const a = simAcc / sim.P.tau, L = LIGHTS[flockLight], { vp, eye } = windowVP(w, h);
@@ -158,7 +158,7 @@ function frameLoop() {
     const proj = (x: number, y: number, z: number) => { const c = [0, 0, 0, 0]; for (let r = 0; r < 4; r++) c[r] = vp[r] * x + vp[4 + r] * y + vp[8 + r] * z + vp[12 + r]; return [(c[0] / c[3] * 0.5 + 0.5) * sky.width, (1 - (c[1] / c[3] * 0.5 + 0.5)) * sky.height]; };
     const p0 = proj(0, 58, -100), p1 = proj(0, 600, -100);
     sg.strokeStyle = flockLight === 'night' ? 'rgba(232,183,122,.8)' : 'rgba(42,50,56,.95)'; sg.lineWidth = Math.max(1.2, 3 * sky.width / 2560 * (crop ? 2560 / sky.width : 1)); sg.beginPath(); sg.moveTo(p0[0], p0[1]); sg.lineTo(p1[0], p1[1]); sg.stroke();
-    flockGL.r.begin(); flockGL.r.viewport(0, 0, w, h);
+    flockGL.r.begin({ x: 0, y: 0, w, h });
     for (let i = 0; i < 20; i++) {
       const ix = i * 3, px = prevP[ix] + (sim.p[ix] - prevP[ix]) * a, py = prevP[ix + 1] + (sim.p[ix + 1] - prevP[ix + 1]) * a, pz = prevP[ix + 2] + (sim.p[ix + 2] - prevP[ix + 2]) * a;
       const pos = [px * M2W, 118 + py * M2W, -100 + pz * M2W], v = [sim.v[ix], sim.v[ix + 1], sim.v[ix + 2]];
@@ -167,9 +167,9 @@ function frameLoop() {
       const f = flap[i]; f.t -= dt; if (f.t <= 0) { f.on = !f.on; f.t = f.on ? 1.2 + (i % 4) * 0.6 : 3 + (i % 7) * 0.9; }
       f.amp += ((f.on ? 1 : 0) - f.amp) * Math.min(1, dt * 2.5); f.ph += f.amp > 0.03 ? WINGBEAT_HZ * 2 * Math.PI * dt : 0;
       const model = frame(pos, [v[0], v[1] * 0.3, v[2]], [0, 1, 0]);
-      flockGL.r.draw(vp, model, poseBones({ flap: f.ph, amp: f.amp, bank: -0.22 * bankSign, pitch: 0.03, fold: 0, legsDown: 0 }), eye, L, i + 1);
+      flockGL.r.draw(0, vp, model, poseBones({ flap: f.ph, amp: f.amp, bank: -0.22 * bankSign, pitch: 0.03, fold: 0, legsDown: 0 }), eye, L, i + 1);
     }
-    flockGL.r.finish(L.ink);
+    flockGL.r.finish(L.ink, true);
     document.getElementById('flockNote')!.textContent = `真实 Couzin 模拟 · c = 1.5 · 时间放慢 ${TIME_SCALE} 倍 · ${crop ? '1:1 局部：这就是鹤在 2560×1600 内屏上的真实像素大小' : '整屏缩略：整幅内屏按比例缩到这个框里'} · 绕轴环流 ${sim.order().axisRot.toFixed(2)}`;
   }
   requestAnimationFrame(frameLoop);

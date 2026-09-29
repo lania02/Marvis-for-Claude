@@ -15,6 +15,28 @@ export class Flock {
   readonly p: Float64Array; readonly v: Float64Array;
   private rng: Rng; private nv: Float64Array;
   c = 1;
+  field: { dir: [number, number, number]; w: number } | null = null;
+  returnPull = 0;
+  swirl = 0;                                   // tangential (circulating) component of the return field
+
+  /** Place the flock far away along `dir` (model units), heading back toward the axis — used by recall / morning return. */
+  reseedFar(dir: [number, number, number], dist: number) {
+    const n = this.P.n;
+    for (let i = 0; i < n; i++) {
+      const ix = i * 3, j = () => (this.rng() - 0.5) * 6;
+      this.p[ix] = dir[0] * dist + j(); this.p[ix + 1] = dir[1] * dist * 0.2 + j() * 0.3; this.p[ix + 2] = dir[2] * dist + j();
+      const l = Math.hypot(this.p[ix], this.p[ix + 2]) || 1;
+      this.v[ix] = -this.p[ix] / l; this.v[ix + 1] = 0; this.v[ix + 2] = -this.p[ix + 2] / l;
+    }
+  }
+
+  /** Rotate the headings of the k agents nearest agent `idx` by `ang` about the vertical (a click perturbation). */
+  perturb(idx: number, k: number, ang: number) {
+    const n = this.P.n, p = this.p, v = this.v, ix = idx * 3;
+    const order = Array.from({ length: n }, (_, j) => j).sort((a, b) => Math.hypot(p[a * 3] - p[ix], p[a * 3 + 1] - p[ix + 1], p[a * 3 + 2] - p[ix + 2]) - Math.hypot(p[b * 3] - p[ix], p[b * 3 + 1] - p[ix + 1], p[b * 3 + 2] - p[ix + 2]));
+    const c = Math.cos(ang), s = Math.sin(ang);
+    for (const j of order.slice(0, k)) { const jx = j * 3, x = v[jx], z = v[jx + 2]; v[jx] = c * x - s * z; v[jx + 2] = s * x + c * z; }
+  }
 
   constructor(public P: FlockParams = DEFAULT_PARAMS, seed = 1) {
     this.rng = mulberry32(seed);
@@ -56,6 +78,10 @@ export class Flock {
       const taper = Math.max(0, Math.min(1, 1 - (rho / P.r_th) ** 2));
       if (rho > 1e-9) { sx += (-P.kappa * taper * px) / rho; sz += (-P.kappa * taper * pz) / rho; }
       sy += -P.k_v * Math.max(-1.5, Math.min(1.5, py / P.h_band));
+      // Disclosed external fields (shown in the develop layer): migration heading and return-to-thermal pull.
+      if (this.field) { sx += this.field.w * this.field.dir[0]; sy += this.field.w * this.field.dir[1]; sz += this.field.w * this.field.dir[2]; }
+      if (this.swirl > 0 && rho > 1e-9) { sx += (-this.swirl * pz) / rho; sz += (this.swirl * px) / rho; }
+      if (this.returnPull > 0 && rho > 1e-9) { sx -= (this.returnPull * px) / rho; sy -= this.returnPull * 0.3 * Math.sign(py); sz -= (this.returnPull * pz) / rho; }
       const [dx, dy, dz] = unit(sx, sy, sz);
       const dot = Math.max(-1, Math.min(1, vx * dx + vy * dy + vz * dz)), ang = Math.acos(dot);
       let [wx, wy, wz] = unit(dx - dot * vx, dy - dot * vy, dz - dot * vz);

@@ -1,0 +1,5 @@
+c=4.5: escaped 0.93 within 120 s; median 56.8 s, p90 86.8 s
+c=5.0: escaped 1.00 within 120 s; median 50.7 s, p90 83.2 s
+c=6.0: escaped 0.93 within 120 s; median 57.9 s, p90 92.2 s
+c=8.0: escaped 0.85 within 120 s; median 57.0 s, p90 90.8 s
+c=10.0: escaped 0.90 within 120 s; median 59.5 s, p90 90.2 s

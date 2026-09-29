@@ -253,13 +253,15 @@ void main(){
   var FS = `#version 300 es
 precision highp float;
 in vec3 vN; in vec3 vW; flat in uint vCol; flat in uint vPart;
-uniform vec3 uKeyDir, uKeyCol, uAmbTop, uAmbBottom, uFlood, uCam; uniform float uInst;
+uniform vec3 uKeyDir, uKeyCol, uAmbTop, uAmbBottom, uFlood, uCam; uniform float uInst, uTermH, uFloodBase, uInkW;
 layout(location=0) out vec4 oCol; layout(location=1) out vec4 oId;
 vec3 base(uint c){
   if (c == 0u) return vec3(0.933, 0.945, 0.925);   // \u6708\u767D plumage
   if (c == 1u) return vec3(0.105, 0.125, 0.14);    // \u58A8 secondaries, neck
   if (c == 2u) return vec3(0.71, 0.21, 0.17);      // \u4E39\u9876 bare crown
   if (c == 3u) return vec3(0.56, 0.55, 0.42);      // olive bill
+  if (c == 5u) return vec3(0.165, 0.196, 0.22);    // tether ribbon
+  if (c == 6u) return vec3(0.42, 0.36, 0.25);      // bronze collar (patinated)
   return vec3(0.23, 0.25, 0.26);                   // legs
 }
 void main(){
@@ -268,15 +270,15 @@ void main(){
   if (dot(n, v) < 0.0) n = -n;                      // thin panels are double-sided: light the face we see
   float hemi = n.y * 0.5 + 0.5;
   vec3 amb = mix(uAmbBottom, uAmbTop, hemi);
-  float key = clamp((dot(n, uKeyDir) + 0.5) / 1.5, 0.0, 1.0);   // wrap: a low sun still gilds the belly
-  float flood = clamp(-n.y * 0.75 + 0.25, 0.0, 1.0);
-  vec3 lit = amb + uKeyCol * key + uFlood * flood;
+  float sunlit = smoothstep(-6.0, 6.0, vW.y - uTermH);             // above the terminator the sun still shines
+  float key = clamp((dot(n, uKeyDir) + 0.5) / 1.5, 0.0, 1.0) * sunlit;
+  float floodK = clamp(-n.y * 0.75 + 0.25, 0.0, 1.0) * exp(-max(0.0, vW.y - uFloodBase) / 80.0);
+  vec3 lit = amb + uKeyCol * key + uFlood * floodK;
   vec3 c = base(vCol);
-  // \u5DE5\u7B14 fills stay flat: lighting only modulates, it never models strongly.
-  float model = vPart >= 4u && vPart != 6u && vPart != 7u ? 0.3 : 0.42;   // wings stay nearly flat like \u5E73\u6D82
+  float model = vCol >= 5u ? 0.9 : (vPart >= 4u && vPart != 6u && vPart != 7u ? 0.3 : 0.42);
   vec3 col = c * mix(vec3(1.0), lit, model) + (vCol == 1u ? 0.04 * lit : vec3(0.0));
   oCol = vec4(col, 1.0);
-  oId = vec4(float(vPart) / 255.0, uInst / 255.0, 0.0, 1.0);
+  oId = vec4(float(vPart) / 255.0, uInst / 255.0, uInkW, 1.0);
 }`;
   var QUAD_VS = `#version 300 es
 in vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }`;
@@ -285,6 +287,7 @@ precision highp float;
 uniform sampler2D uCol; uniform sampler2D uId; uniform vec4 uInk; uniform vec2 uOrigin;
 out vec4 o;
 vec2 idAt(ivec2 q){ return texelFetch(uId, q, 0).rg; }
+float inkAt(ivec2 q){ return texelFetch(uId, q, 0).b; }
 void main(){
   ivec2 b = ivec2(gl_FragCoord.xy - uOrigin) * 2;
   vec4 c = vec4(0.0); float e = 0.0;
@@ -297,12 +300,12 @@ void main(){
     diff += float(any(greaterThan(abs(idAt(q + ivec2(0, 1)) - s), vec2(0.001))));
     diff += float(any(greaterThan(abs(idAt(q + ivec2(-1, 0)) - s), vec2(0.001))));
     diff += float(any(greaterThan(abs(idAt(q + ivec2(0, -1)) - s), vec2(0.001))));
-    e += min(1.0, diff);
+    float w = max(max(inkAt(q), inkAt(q + ivec2(1, 0))), max(inkAt(q + ivec2(0, 1)), max(inkAt(q + ivec2(-1, 0)), inkAt(q + ivec2(0, -1)))));
+    e += min(1.0, diff) * w;
   }
   c *= 0.25; e *= 0.25;
   float a = e * uInk.a;
-  vec3 pm = c.rgb * (1.0 - a) + uInk.rgb * a;
-  o = vec4(pm, c.a * (1.0 - a) + a);
+  o = vec4(c.rgb * (1.0 - a) + uInk.rgb * a, c.a * (1.0 - a) + a);   // premultiplied
 }`;
   function shader(gl, type, src) {
     const s = gl.createShader(type);
@@ -325,9 +328,34 @@ void main(){
       this.gl = gl;
       this.prog = program(gl, VS, FS);
       this.resolve = program(gl, QUAD_VS, RESOLVE_FS);
-      for (const n of ["uBones", "uModel", "uVP", "uKeyDir", "uKeyCol", "uAmbTop", "uAmbBottom", "uFlood", "uCam", "uInst"]) this.u[n] = gl.getUniformLocation(this.prog, n);
-      this.vao = gl.createVertexArray();
-      gl.bindVertexArray(this.vao);
+      for (const n of ["uBones", "uModel", "uVP", "uKeyDir", "uKeyCol", "uAmbTop", "uAmbBottom", "uFlood", "uCam", "uInst", "uTermH", "uFloodBase", "uInkW"]) this.u[n] = gl.getUniformLocation(this.prog, n);
+      for (const n of ["uCol", "uId", "uInk", "uOrigin"]) this.ru[n] = gl.getUniformLocation(this.resolve, n);
+      this.quad = gl.createVertexArray();
+      gl.bindVertexArray(this.quad);
+      const qb = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, qb);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      gl.bindVertexArray(null);
+      if (mesh2) this.addMesh(mesh2);
+    }
+    gl;
+    prog;
+    resolve;
+    quad;
+    meshes = [];
+    fbo = null;
+    col = null;
+    id = null;
+    depth = null;
+    cap = { w: 0, h: 0 };
+    region = { x: 0, y: 0, w: 1, h: 1 };
+    u = {};
+    ru = {};
+    addMesh(mesh2) {
+      const gl = this.gl, vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
       const buf = (data, loc, size, int) => {
         const b = gl.createBuffer();
         gl.bindBuffer(gl.ARRAY_BUFFER, b);
@@ -339,36 +367,18 @@ void main(){
       buf(mesh2.pos, 0, 3, false);
       buf(mesh2.nrm, 1, 3, false);
       buf(mesh2.attr, 2, 4, true);
-      this.count = mesh2.count;
-      this.quad = gl.createVertexArray();
-      gl.bindVertexArray(this.quad);
-      const qb = gl.createBuffer();
-      gl.bindBuffer(gl.ARRAY_BUFFER, qb);
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-      gl.enableVertexAttribArray(0);
-      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
       gl.bindVertexArray(null);
+      this.meshes.push({ vao, count: mesh2.count });
+      return this.meshes.length - 1;
     }
-    gl;
-    prog;
-    resolve;
-    vao;
-    quad;
-    count;
-    fbo = null;
-    col = null;
-    id = null;
-    depth = null;
-    w = 0;
-    h = 0;
-    u = {};
-    /** Allocate the 2× supersampled G-buffer for a canvas of w×h device pixels. */
-    resize(w, h) {
-      if (w === this.w && h === this.h) return;
+    ensure(w, h) {
+      if (w <= this.cap.w && h <= this.cap.h) return;
       const gl = this.gl;
-      this.w = w;
-      this.h = h;
-      const W = w * 2, H = h * 2;
+      this.cap = { w: Math.max(w, this.cap.w), h: Math.max(h, this.cap.h) };
+      for (const t of [this.col, this.id]) if (t) gl.deleteTexture(t);
+      if (this.depth) gl.deleteRenderbuffer(this.depth);
+      if (this.fbo) gl.deleteFramebuffer(this.fbo);
+      const W = this.cap.w * 2, H = this.cap.h * 2;
       const tex = (fmt) => {
         const t = gl.createTexture();
         gl.bindTexture(gl.TEXTURE_2D, t);
@@ -389,14 +399,17 @@ void main(){
       gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.depth);
       gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
       if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error("crane G-buffer incomplete");
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     }
-    /** Start a frame: clear the whole G-buffer (ids 0 = background). */
-    begin() {
+    /** Start a batch covering `region` of the canvas. */
+    begin(region) {
       const gl = this.gl;
+      this.region = region;
+      this.ensure(region.w, region.h);
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
-      gl.viewport(0, 0, this.w * 2, this.h * 2);
       gl.disable(gl.SCISSOR_TEST);
+      gl.viewport(0, 0, region.w * 2, region.h * 2);
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(0, 0, region.w * 2, region.h * 2);
       gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]);
       gl.clearBufferfv(gl.COLOR, 1, [0, 0, 0, 0]);
       gl.clearBufferfi(gl.DEPTH_STENCIL, 0, 1, 0);
@@ -404,17 +417,15 @@ void main(){
       gl.disable(gl.CULL_FACE);
       gl.disable(gl.BLEND);
       gl.useProgram(this.prog);
-      gl.bindVertexArray(this.vao);
     }
-    /** Viewport in canvas device pixels (origin bottom-left). */
-    viewport(x, y, w, h) {
+    /** Optional sub-viewport inside the region (review grid). Device px relative to the region, bottom-left. */
+    subViewport(x, y, w, h) {
       const gl = this.gl;
-      gl.enable(gl.SCISSOR_TEST);
       gl.viewport(x * 2, y * 2, w * 2, h * 2);
       gl.scissor(x * 2, y * 2, w * 2, h * 2);
     }
-    draw(vp, model, bones, cam, light, inst) {
-      const gl = this.gl, u = this.u;
+    draw(meshIdx, vp, model, bones, cam, light, inst, termH = -1e9, floodBase = 58, inkW = 1) {
+      const gl = this.gl, u = this.u, m = this.meshes[meshIdx];
       gl.uniformMatrix4fv(u.uBones, false, bones);
       gl.uniformMatrix4fv(u.uModel, false, model);
       gl.uniformMatrix4fv(u.uVP, false, vp);
@@ -425,28 +436,40 @@ void main(){
       gl.uniform3fv(u.uFlood, light.flood);
       gl.uniform3fv(u.uCam, cam);
       gl.uniform1f(u.uInst, inst);
-      gl.drawArrays(gl.TRIANGLES, 0, this.count);
+      gl.uniform1f(u.uTermH, termH);
+      gl.uniform1f(u.uFloodBase, floodBase);
+      gl.uniform1f(u.uInkW, inkW);
+      gl.bindVertexArray(m.vao);
+      gl.drawArrays(gl.TRIANGLES, 0, m.count);
     }
-    /** Resolve to the default framebuffer (premultiplied alpha) with ink lines. */
-    finish(ink) {
-      const gl = this.gl;
+    /** Composite the batch over the default framebuffer (premultiplied, blended) inside its region. */
+    finish(ink, clear = false) {
+      const gl = this.gl, r = this.region;
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      gl.disable(gl.SCISSOR_TEST);
       gl.disable(gl.DEPTH_TEST);
-      gl.viewport(0, 0, this.w, this.h);
-      gl.clearColor(0, 0, 0, 0);
-      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+      if (clear) {
+        gl.disable(gl.SCISSOR_TEST);
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+      }
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(r.x, r.y, r.w, r.h);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.useProgram(this.resolve);
       gl.bindVertexArray(this.quad);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, this.col);
       gl.activeTexture(gl.TEXTURE1);
       gl.bindTexture(gl.TEXTURE_2D, this.id);
-      gl.uniform1i(gl.getUniformLocation(this.resolve, "uCol"), 0);
-      gl.uniform1i(gl.getUniformLocation(this.resolve, "uId"), 1);
-      gl.uniform4fv(gl.getUniformLocation(this.resolve, "uInk"), ink);
-      gl.uniform2f(gl.getUniformLocation(this.resolve, "uOrigin"), 0, 0);
+      gl.uniform1i(this.ru.uCol, 0);
+      gl.uniform1i(this.ru.uId, 1);
+      gl.uniform4fv(this.ru.uInk, ink);
+      gl.uniform2f(this.ru.uOrigin, r.x, r.y);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.disable(gl.SCISSOR_TEST);
+      gl.disable(gl.BLEND);
     }
   };
 
@@ -507,6 +530,35 @@ void main(){
     rng;
     nv;
     c = 1;
+    field = null;
+    returnPull = 0;
+    swirl = 0;
+    // tangential (circulating) component of the return field
+    /** Place the flock far away along `dir` (model units), heading back toward the axis — used by recall / morning return. */
+    reseedFar(dir, dist) {
+      const n = this.P.n;
+      for (let i = 0; i < n; i++) {
+        const ix = i * 3, j = () => (this.rng() - 0.5) * 6;
+        this.p[ix] = dir[0] * dist + j();
+        this.p[ix + 1] = dir[1] * dist * 0.2 + j() * 0.3;
+        this.p[ix + 2] = dir[2] * dist + j();
+        const l = Math.hypot(this.p[ix], this.p[ix + 2]) || 1;
+        this.v[ix] = -this.p[ix] / l;
+        this.v[ix + 1] = 0;
+        this.v[ix + 2] = -this.p[ix + 2] / l;
+      }
+    }
+    /** Rotate the headings of the k agents nearest agent `idx` by `ang` about the vertical (a click perturbation). */
+    perturb(idx, k, ang) {
+      const n = this.P.n, p = this.p, v = this.v, ix = idx * 3;
+      const order = Array.from({ length: n }, (_, j) => j).sort((a, b) => Math.hypot(p[a * 3] - p[ix], p[a * 3 + 1] - p[ix + 1], p[a * 3 + 2] - p[ix + 2]) - Math.hypot(p[b * 3] - p[ix], p[b * 3 + 1] - p[ix + 1], p[b * 3 + 2] - p[ix + 2]));
+      const c = Math.cos(ang), s = Math.sin(ang);
+      for (const j of order.slice(0, k)) {
+        const jx = j * 3, x = v[jx], z = v[jx + 2];
+        v[jx] = c * x - s * z;
+        v[jx + 2] = s * x + c * z;
+      }
+    }
     step(c = this.c) {
       this.c = c;
       const P2 = this.P, n = P2.n, p = this.p, v = this.v, out = this.nv;
@@ -557,6 +609,20 @@ void main(){
           sz += -P2.kappa * taper * pz / rho;
         }
         sy += -P2.k_v * Math.max(-1.5, Math.min(1.5, py / P2.h_band));
+        if (this.field) {
+          sx += this.field.w * this.field.dir[0];
+          sy += this.field.w * this.field.dir[1];
+          sz += this.field.w * this.field.dir[2];
+        }
+        if (this.swirl > 0 && rho > 1e-9) {
+          sx += -this.swirl * pz / rho;
+          sz += this.swirl * px / rho;
+        }
+        if (this.returnPull > 0 && rho > 1e-9) {
+          sx -= this.returnPull * px / rho;
+          sy -= this.returnPull * 0.3 * Math.sign(py);
+          sz -= this.returnPull * pz / rho;
+        }
         const [dx, dy, dz] = unit(sx, sy, sz);
         const dot2 = Math.max(-1, Math.min(1, vx * dx + vy * dy + vz * dz)), ang = Math.acos(dot2);
         let [wx, wy, wz] = unit(dx - dot2 * vx, dy - dot2 * vy, dz - dot2 * vz);
@@ -779,31 +845,27 @@ void main(){
     const t = (performance.now() - t0) / 1e3;
     {
       const { w, h } = fit(hero.cv);
-      hero.r.resize(w, h);
-      hero.r.begin();
-      hero.r.viewport(0, 0, w, h);
+      hero.r.begin({ x: 0, y: 0, w, h });
       const d = 3.8, eye = heroPose === "stand" ? [d * Math.cos(yaw), 0.2, d * Math.sin(yaw)] : camBelow(d, 0.87, yaw);
       const vp = mul(perspective(0.62, w / h, 0.1, 50), lookAt(eye, [0.05, heroPose === "stand" ? -0.2 : 0, 0], [0, 1, 0]));
-      hero.r.draw(vp, rotY(0), poseBones(POSES[heroPose](t)), eye, LIGHTS[heroLight], 1);
-      hero.r.finish(LIGHTS[heroLight].ink);
+      hero.r.draw(0, vp, rotY(0), poseBones(POSES[heroPose](t)), eye, LIGHTS[heroLight], 1);
+      hero.r.finish(LIGHTS[heroLight].ink, true);
     }
     {
       const cv = grid.cv, { w, h } = fit(cv), cb = cv.getBoundingClientRect();
-      grid.r.resize(w, h);
-      grid.r.begin();
+      grid.r.begin({ x: 0, y: 0, w, h });
       let inst = 1;
       for (const c of CELLS) {
         const b = c.box.getBoundingClientRect(), x = Math.round((b.left - cb.left) * dpr), y = Math.round((cb.bottom - b.bottom) * dpr), s = Math.round(c.px * dpr);
-        grid.r.viewport(x, y, s, s);
+        grid.r.subViewport(x, y, s, s);
         const eye = camBelow(6.2, 0.87, 2.3), vp = mul(perspective(0.45, 1, 0.1, 50), lookAt(eye, [0.05, 0, 0], [0, 1, 0]));
-        grid.r.draw(vp, rotY(0.5), poseBones(POSES[c.pose](t + inst * 0.13)), eye, LIGHTS[c.light], inst++);
+        grid.r.draw(0, vp, rotY(0.5), poseBones(POSES[c.pose](t + inst * 0.13)), eye, LIGHTS[c.light], inst++);
       }
-      grid.r.finish([0.114, 0.137, 0.153, 0.85]);
+      grid.r.finish([0.114, 0.137, 0.153, 0.85], true);
     }
     {
       const { w, h } = fit(flockGL.cv);
       fit(sky);
-      flockGL.r.resize(w, h);
       const dt = 1 / 60;
       simAcc += dt / TIME_SCALE;
       while (simAcc >= sim.P.tau) {
@@ -829,8 +891,7 @@ void main(){
       sg.moveTo(p0[0], p0[1]);
       sg.lineTo(p1[0], p1[1]);
       sg.stroke();
-      flockGL.r.begin();
-      flockGL.r.viewport(0, 0, w, h);
+      flockGL.r.begin({ x: 0, y: 0, w, h });
       for (let i = 0; i < 20; i++) {
         const ix = i * 3, px = prevP[ix] + (sim.p[ix] - prevP[ix]) * a, py = prevP[ix + 1] + (sim.p[ix + 1] - prevP[ix + 1]) * a, pz = prevP[ix + 2] + (sim.p[ix + 2] - prevP[ix + 2]) * a;
         const pos = [px * M2W, 118 + py * M2W, -100 + pz * M2W], v = [sim.v[ix], sim.v[ix + 1], sim.v[ix + 2]];
@@ -845,9 +906,9 @@ void main(){
         f.amp += ((f.on ? 1 : 0) - f.amp) * Math.min(1, dt * 2.5);
         f.ph += f.amp > 0.03 ? WINGBEAT_HZ * 2 * Math.PI * dt : 0;
         const model = frame(pos, [v[0], v[1] * 0.3, v[2]], [0, 1, 0]);
-        flockGL.r.draw(vp, model, poseBones({ flap: f.ph, amp: f.amp, bank: -0.22 * bankSign, pitch: 0.03, fold: 0, legsDown: 0 }), eye, L, i + 1);
+        flockGL.r.draw(0, vp, model, poseBones({ flap: f.ph, amp: f.amp, bank: -0.22 * bankSign, pitch: 0.03, fold: 0, legsDown: 0 }), eye, L, i + 1);
       }
-      flockGL.r.finish(L.ink);
+      flockGL.r.finish(L.ink, true);
       document.getElementById("flockNote").textContent = `\u771F\u5B9E Couzin \u6A21\u62DF \xB7 c = 1.5 \xB7 \u65F6\u95F4\u653E\u6162 ${TIME_SCALE} \u500D \xB7 ${crop ? "1:1 \u5C40\u90E8\uFF1A\u8FD9\u5C31\u662F\u9E64\u5728 2560\xD71600 \u5185\u5C4F\u4E0A\u7684\u771F\u5B9E\u50CF\u7D20\u5927\u5C0F" : "\u6574\u5C4F\u7F29\u7565\uFF1A\u6574\u5E45\u5185\u5C4F\u6309\u6BD4\u4F8B\u7F29\u5230\u8FD9\u4E2A\u6846\u91CC"} \xB7 \u7ED5\u8F74\u73AF\u6D41 ${sim.order().axisRot.toFixed(2)}`;
     }
     requestAnimationFrame(frameLoop);

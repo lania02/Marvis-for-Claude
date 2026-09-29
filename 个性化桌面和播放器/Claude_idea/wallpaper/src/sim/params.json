@@ -1,17 +1,51 @@
 {
   "source": "tools/sim (P1, 2026-09-29) — see docs/p1-sim-report.md",
-  "model": { "n": 20, "s": 3, "tau": 0.1, "theta_deg_per_s": 40, "sigma": 0.02, "alpha_deg": 270, "r_r": 1, "dr_a": 14, "kappa": 0.25, "r_th": 18, "k_v": 0.4, "h_band": 6 },
-  "display": { "time_scale": 5, "metres_per_body_length": 5.2, "torus_period_model_s": 10.25, "torus_period_display_s": 51 },
+  "model": {
+    "n": 20,
+    "s": 3,
+    "tau": 0.1,
+    "theta_deg_per_s": 40,
+    "sigma": 0.02,
+    "alpha_deg": 270,
+    "r_r": 1,
+    "dr_a": 14,
+    "kappa": 0.25,
+    "r_th": 18,
+    "k_v": 0.4,
+    "h_band": 6
+  },
+  "display": {
+    "time_scale": 5,
+    "metres_per_body_length": 5.2,
+    "torus_period_model_s": 10.25,
+    "torus_period_display_s": 51,
+    "time_scale_transit": 1.5,
+    "transit_note": "escape takes ~50–60 model s after c crosses c+ (docs/p1/escape_time.log); display time runs 1.5× slow instead of 5× while crossing, departing or returning"
+  },
   "control": {
     "c_mill_max": 2.0,
     "c_plus": 4.0,
     "c_base_day": 1.5,
-    "click_delta": 0.55,
-    "click_decay_display_s": 60,
+    "click_delta": 0.7,
+    "click_decay_display_s": 400,
     "recall_holds_below_c": 2.0
   },
-  "metrics": { "tau_rel_model_s": 4.4, "var_dt_model_s": 1.5, "var_window_model_s": 60, "min_flying_for_measure": 16 },
-  "ews": { "enabled": false, "reason": "EWS failed the surrogate test (VAR 11%, AR1 10%, variance 28% of runs significant; criterion 70%). Pre-warning segment of moment ③ removed." },
-  "recovery_ring": { "closure_from": "tau_hat = -dt / ln|lambda_hat| (rolling estimate)", "reason": "per-click recovery time CV = 0.97–1.31, criterion 0.30" },
-  "return_field": { "disclosed": true, "reason": "an escaped flock never re-enters the thermal on its own; return (recall / morning) is an external field shown in the develop layer" }
+  "metrics": {
+    "tau_rel_model_s": 4.4,
+    "var_dt_model_s": 1.5,
+    "var_window_model_s": 60,
+    "min_flying_for_measure": 16
+  },
+  "ews": {
+    "enabled": false,
+    "reason": "EWS failed the surrogate test (VAR 11%, AR1 10%, variance 28% of runs significant; criterion 70%). Pre-warning segment of moment ③ removed."
+  },
+  "recovery_ring": {
+    "closure_from": "tau_hat = -dt / ln|lambda_hat| (rolling estimate)",
+    "reason": "per-click recovery time CV = 0.97–1.31, criterion 0.30"
+  },
+  "return_field": {
+    "disclosed": true,
+    "reason": "an escaped flock never re-enters the thermal on its own; return (recall / morning) is an external field shown in the develop layer"
+  }
 }

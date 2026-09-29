@@ -48,7 +48,7 @@ async function buildReview(name) {
   writeFileSync(join(root, 'review', `${name}.html`), `<!doctype html>\n<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>review</title></head><body><script>${js}</script></body></html>\n`);
   console.log(`built review/${name}.html`);
 }
-if (process.argv.includes('--review')) { await buildReview('crane-review'); process.exit(0); }
+if (process.argv.includes('--review')) { await buildReview('crane-review'); await buildReview('window-review'); process.exit(0); }
 
 if (serve) {
   const ctx = await esbuild.context({ ...options, plugins: [{ name: 'emit', setup(b) { b.onEnd(r => { if (!r.errors.length) emit(r); }); } }] });
