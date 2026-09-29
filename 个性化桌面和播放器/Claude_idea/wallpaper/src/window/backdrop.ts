@@ -67,12 +67,13 @@ void main(){
   col *= 1.0 + silk * mix(1.0, 0.5, uNight);
   // mineral grain (石青 pigment): rare bright specks, sky only
   float grain = step(0.9965, hash(floor(px / 2.0) + 7.0)) * 0.05 * (1.0 - uNight);
-  // icon zone: quiet flat 石青 with a soft feather; luminance clamp Y <= 0.18 (white labels keep 4.5:1)
+  // icon zone: the same sky, only quieter — no grain, a gentle darkening toward the left edge, and a luminance
+  // cap (Y <= 0.18) so white labels keep 4.5:1. No separate colour, so there is no seam where it meets the sky.
   float x = uv.x, zone = 1.0 - smoothstep(uZone, uZone + 0.06, x);
-  col = mix(col + grain * (1.0 - zone), uIcon * (0.96 + 0.04 * uv.y), zone);
-  col *= 1.0 - 0.06 * zone * (1.0 - x / max(uZone, 1e-3));
+  col += grain * (1.0 - zone);
+  col *= 1.0 - 0.05 * zone * (1.0 - x / max(uZone + 0.06, 1e-3));
   vec3 lin = toLin(col); float Y = dot(lin, vec3(0.2126, 0.7152, 0.0722));
-  if (zone > 0.01 && Y > 0.18) lin *= mix(1.0, 0.18 / Y, zone);
+  if (Y > 0.175) lin *= mix(1.0, 0.175 / Y, zone);          // 0.175 leaves room for the dither
   col = toSrgb(lin);
   col += (hash(px + 13.0) - 0.5) / 255.0;                           // dither: kills banding in night gradients
   o = vec4(col, 1.0);

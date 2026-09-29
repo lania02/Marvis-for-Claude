@@ -779,12 +779,13 @@ void main(){
   col *= 1.0 + silk * mix(1.0, 0.5, uNight);
   // mineral grain (\u77F3\u9752 pigment): rare bright specks, sky only
   float grain = step(0.9965, hash(floor(px / 2.0) + 7.0)) * 0.05 * (1.0 - uNight);
-  // icon zone: quiet flat \u77F3\u9752 with a soft feather; luminance clamp Y <= 0.18 (white labels keep 4.5:1)
+  // icon zone: the same sky, only quieter \u2014 no grain, a gentle darkening toward the left edge, and a luminance
+  // cap (Y <= 0.18) so white labels keep 4.5:1. No separate colour, so there is no seam where it meets the sky.
   float x = uv.x, zone = 1.0 - smoothstep(uZone, uZone + 0.06, x);
-  col = mix(col + grain * (1.0 - zone), uIcon * (0.96 + 0.04 * uv.y), zone);
-  col *= 1.0 - 0.06 * zone * (1.0 - x / max(uZone, 1e-3));
+  col += grain * (1.0 - zone);
+  col *= 1.0 - 0.05 * zone * (1.0 - x / max(uZone + 0.06, 1e-3));
   vec3 lin = toLin(col); float Y = dot(lin, vec3(0.2126, 0.7152, 0.0722));
-  if (zone > 0.01 && Y > 0.18) lin *= mix(1.0, 0.18 / Y, zone);
+  if (Y > 0.175) lin *= mix(1.0, 0.175 / Y, zone);          // 0.175 leaves room for the dither
   col = toSrgb(lin);
   col += (hash(px + 13.0) - 0.5) / 255.0;                           // dither: kills banding in night gradients
   o = vec4(col, 1.0);
@@ -1179,7 +1180,19 @@ void main(){
     }
     frog(g, cx + w * 0.05, cy + h * 0.24, 72e-4 * W, s);
     const y0 = 0.905 * H, wh = 0.024 * H, ww = 0.013 * W;
-    s.agents.forEach((v, i) => {
+    if (!s.agents) {
+      for (let i = 0; i < 12; i++) {
+        const x2 = (0.405 + i * 0.047) * W;
+        g.fillStyle = css(mix(s.roofCol, [0, 0, 0], 0.4));
+        g.fillRect(x2 - 1, y0 - 1, ww + 2, wh + 2);
+      }
+      const x = (0.405 + 11 * 0.047) * W + ww / 2;
+      g.strokeStyle = "rgba(150,160,165,.6)";
+      g.lineWidth = Math.max(1, W / 1800);
+      g.beginPath();
+      g.arc(x, y0 + wh / 2, ww * 0.3, 0, Math.PI * 2);
+      g.stroke();
+    } else s.agents.forEach((v, i) => {
       const x = (0.405 + i * 0.047) * W;
       g.fillStyle = css(mix(s.roofCol, [0, 0, 0], 0.4));
       g.fillRect(x - 1, y0 - 1, ww + 2, wh + 2);
@@ -2376,6 +2389,8 @@ void main(){ o = texture(uTex, uv); }`;
     nextClimb = 20;
     passing = 0;
     climbRng = 7;
+    /** Agent lights: null = Hub not connected (the honest default until P7); the review page shows a sample. */
+    agents = null;
     paused = false;
     focus = false;
     develop = false;
@@ -2591,7 +2606,7 @@ void main(){ o = texture(uTex, uv); }`;
         rings: this.rings,
         roofCol: pal.roof,
         frog: this.frogState,
-        agents: [0.7, 0, 0.8, 0, 0, 0.6, "dan", 0, 0.5, 0, 0.75, 0],
+        agents: this.agents,
         icons: this.icons,
         clock: `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(Math.floor(minute % 60)).padStart(2, "0")}`
       }, this.hist);
@@ -2640,6 +2655,7 @@ void main(){ o = texture(uTex, uv); }`;
   var ov = document.getElementById("ov");
   var gl = cv.getContext("webgl2", { antialias: false, alpha: false, preserveDrawingBuffer: true });
   var scene = new WindowScene(gl, ov.getContext("2d"), clock, null);
+  scene.agents = [0.7, 0, 0.8, 0, 0, 0.6, "dan", 0, 0.5, 0, 0.75, 0];
   var dpr = Math.min(2, devicePixelRatio || 1);
   function fit() {
     const b = cv.getBoundingClientRect(), w = Math.round(b.width * dpr), h = Math.round(b.height * dpr);
