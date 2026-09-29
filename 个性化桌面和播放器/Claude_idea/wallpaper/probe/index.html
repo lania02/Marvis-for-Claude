@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>Metastable Probe</title>
+<style>
+  @font-face { font-family: ProbeFont; src: url('./assets/probe-font.woff2') format('woff2'); }
+  html, body { margin: 0; height: 100%; background: #0E1824; color: #D9E6EA; font: 13px/1.5 Consolas, monospace; overflow: hidden; }
+  #wrap { position: absolute; left: 30%; top: 3%; right: 3%; bottom: 8%; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 28px; align-content: start; }
+  h1 { grid-column: 1 / -1; margin: 0 0 6px; font: 600 18px/1.3 serif; color: #EEF1EC; }
+  .row { display: grid; grid-template-columns: 17em 1fr; gap: 8px; border-bottom: 1px solid rgba(217,230,234,.08); padding: 2px 0; }
+  .k { color: #93A7B6; } .ok { color: #9FD8B0; } .bad { color: #E08A7A; } .wait { color: #C79A6B; }
+  #bins { grid-column: 1 / -1; height: 60px; width: 100%; background: rgba(0,0,0,.25); }
+  #gl { position: absolute; width: 8px; height: 8px; left: -20px; top: -20px; }
+</style></head>
+<body>
+<div id="wrap"><h1>经时不散 · M0 探针 <span id="inst"></span></h1><canvas id="bins" width="1024" height="60"></canvas></div>
+<canvas id="gl"></canvas>
+<script>
+// Registered first and synchronously: WE requires listeners at load time.
+var LOG = [], R = {}, T0 = Date.now(), INST = Math.random().toString(36).slice(2, 7);
+var BINS = null, AUDIO_N = 0, PEAKS = [];
+function rec(key, value, status) { R[key] = { value: value, status: status || 'ok', t: Date.now() - T0 }; render(); }
+function ev(kind, data) { LOG.push({ t: Date.now() - T0, kind: kind, data: data }); if (LOG.length > 400) LOG.shift(); }
+if (window.wallpaperRegisterAudioListener) window.wallpaperRegisterAudioListener(function (a) {
+  BINS = a; AUDIO_N++;
+  var best = 0, bi = 0; for (var i = 0; i < 64; i++) if (a[i] > best) { best = a[i]; bi = i; }
+  if (AUDIO_N % 10 === 0) PEAKS.push([Date.now() - T0, bi, +best.toFixed(3), +Math.max.apply(null, a).toFixed(3)]);
+});
+var media = ['Status', 'Properties', 'Thumbnail', 'Playback', 'Timeline'];
+media.forEach(function (m) {
+  var f = window['wallpaperRegisterMedia' + m + 'Listener'];
+  if (f) f(function (e) {
+    var d = {}; for (var k in e) d[k] = (k === 'thumbnail') ? ('[' + String(e[k]).length + ' chars]') : e[k];
+    ev('media-' + m, d); rec('媒体 ' + m, JSON.stringify(d).slice(0, 90));
+  });
+});
+window.wallpaperPropertyListener = {
+  applyUserProperties: function (p) { var d = {}; for (var k in p) d[k] = p[k].value; ev('props', d); rec('用户属性（本实例收到）', JSON.stringify(d).slice(0, 90)); if (p.logserver) SERVER = p.logserver.value; },
+  applyGeneralProperties: function (p) { ev('general', p); rec('通用属性 fps', String(p.fps)); },
+  setPaused: function (x) { ev('paused', x); rec('setPaused 最近一次', x + ' @' + Math.round((Date.now() - T0) / 1000) + 's'); }
+};
+var SERVER = 'http://127.0.0.1:47831';
+</script>
+<script>
+function render() {
+  var wrap = document.getElementById('wrap');
+  var keys = Object.keys(R);
+  keys.forEach(function (k) {
+    var id = 'r_' + btoa(unescape(encodeURIComponent(k))).replace(/[^a-z0-9]/gi, '');
+    var el = document.getElementById(id);
+    if (!el) { el = document.createElement('div'); el.className = 'row'; el.id = id; el.innerHTML = '<span class="k"></span><span></span>'; wrap.appendChild(el); }
+    el.children[0].textContent = k;
+    el.children[1].textContent = String(R[k].value);
+    el.children[1].className = R[k].status;
+  });
+}
+document.getElementById('inst').textContent = '实例 ' + INST;
+rec('实例 id', INST);
+rec('WE 接口', !!window.wallpaperRegisterAudioListener ? '存在' : '不存在（不在 WE 里？）', window.wallpaperRegisterAudioListener ? 'ok' : 'bad');
+rec('userAgent', navigator.userAgent.replace(/.*(Chrome\/[\d.]+).*/, '$1'));
+rec('location', location.protocol + ' ' + location.pathname.slice(-40));
+rec('屏幕 / 视口 / DPR', screen.width + '×' + screen.height + ' / ' + innerWidth + '×' + innerHeight + ' / ' + devicePixelRatio);
+rec('角色推断（宽高比）', (screen.width / screen.height).toFixed(3) + ' → ' + (screen.width / screen.height < 1.7 ? '窗' : '仪'));
+
+// ---- WebGL2 capabilities ----
+(function () {
+  var c = document.getElementById('gl'), gl = c.getContext('webgl2');
+  if (!gl) { rec('WebGL2', '不可用', 'bad'); return; }
+  var dbg = gl.getExtension('WEBGL_debug_renderer_info');
+  rec('GPU（UNMASKED_RENDERER）', dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : '无法读取', dbg ? 'ok' : 'wait');
+  var cbf = gl.getExtension('EXT_color_buffer_float'), tq = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+  rec('EXT_color_buffer_float', !!cbf, cbf ? 'ok' : 'bad');
+  rec('EXT_disjoint_timer_query_webgl2', !!tq, tq ? 'ok' : 'wait');
+  rec('MAX_SAMPLES / MAX_TEXTURE_SIZE', gl.getParameter(gl.MAX_SAMPLES) + ' / ' + gl.getParameter(gl.MAX_TEXTURE_SIZE));
+  var t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, 64, 64);
+  var f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+  var ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; rec('RGBA16F 渲染目标', ok, ok ? 'ok' : 'bad');
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  // Texture from a relative file:// image and from a data: URI — does texImage2D throw (tainted)?
+  function texTest(label, src) {
+    var img = new Image();
+    img.onload = function () { try { gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img); rec(label, 'texImage2D 成功', 'ok'); } catch (e) { rec(label, '失败: ' + e.name, 'bad'); } };
+    img.onerror = function () { rec(label, '图片加载失败', 'bad'); };
+    img.src = src;
+  }
+  texTest('相对路径图片 → WebGL', './assets/tex.png');
+  texTest('data: URI 图片 → WebGL', 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFElEQVR4nGP8z8DwnwEIGBmhDAAqEgMBcc3hygAAAABJRU5ErkJggg==');
+  // GPU load test: full-screen-sized fbm pass at 2560x1600 equivalent, timed with the timer query.
+  if (tq) setTimeout(function () { gpuLoad(gl, tq); }, 3000);
+})();
+
+function gpuLoad(gl, tq) {
+  var W = Math.min(2560, screen.width * devicePixelRatio), H = Math.min(1600, screen.height * devicePixelRatio);
+  var vs = '#version 300 es\nin vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
+  var fs = '#version 300 es\nprecision highp float;out vec4 o;uniform float t;float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f*=f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}void main(){vec2 p=gl_FragCoord.xy/300.;float s=0.,a=.5;for(int i=0;i<6;i++){s+=a*n(p+t);p*=2.;a*=.5;}o=vec4(vec3(s),1.);}';
+  function sh(ty, s) { var x = gl.createShader(ty); gl.shaderSource(x, s); gl.compileShader(x); return x; }
+  var pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs)); gl.bindAttribLocation(pr, 0, 'p'); gl.linkProgram(pr);
+  var b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  var tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, W, H);
+  var fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  gl.viewport(0, 0, W, H); gl.useProgram(pr);
+  var samples = [], k = 0;
+  function one() {
+    var q = gl.createQuery(); gl.beginQuery(tq.TIME_ELAPSED_EXT, q);
+    gl.uniform1f(gl.getUniformLocation(pr, 't'), k++); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.endQuery(tq.TIME_ELAPSED_EXT);
+    (function poll() {
+      if (!gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) return setTimeout(poll, 16);
+      if (!gl.getParameter(tq.GPU_DISJOINT_EXT)) samples.push(gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6);
+      if (samples.length < 40) setTimeout(one, 30);
+      else { samples.sort(function (a, b) { return a - b; }); rec('GPU 负载 fbm6 @' + W + '×' + H, 'p50 ' + samples[20].toFixed(2) + ' ms · p95 ' + samples[37].toFixed(2) + ' ms'); ev('gpuload', { W: W, H: H, samples: samples }); }
+    })();
+  }
+  one();
+}
+
+// ---- WebGPU ----
+if (navigator.gpu) navigator.gpu.requestAdapter().then(function (a) { rec('WebGPU', a ? '可用 ' + ((a.info && (a.info.vendor + ' ' + a.info.architecture)) || '') : 'requestAdapter 返回 null', a ? 'ok' : 'wait'); }).catch(function (e) { rec('WebGPU', '失败 ' + e.message, 'bad'); });
+else rec('WebGPU', 'navigator.gpu 不存在', 'wait');
+
+// ---- file:// behaviours ----
+fetch('./assets/data.json').then(function (r) { return r.json(); }).then(function (j) { rec('fetch 相对 JSON', '成功 ' + j.ok, 'ok'); }).catch(function (e) { rec('fetch 相对 JSON', '失败 ' + e.message, 'bad'); });
+(function () { var x = new XMLHttpRequest(); x.open('GET', './assets/data.json'); x.onload = function () { rec('XHR 相对 JSON', x.status + ' ' + (x.responseText || '').slice(0, 20), x.responseText ? 'ok' : 'bad'); }; x.onerror = function () { rec('XHR 相对 JSON', '失败', 'bad'); }; try { x.send(); } catch (e) { rec('XHR 相对 JSON', '异常 ' + e.name, 'bad'); } })();
+window.__probeModule = false;
+var ms = document.createElement('script'); ms.type = 'module'; ms.src = './assets/mod.mjs';
+ms.onerror = function () { rec('ES module <script type=module>', '加载失败', 'bad'); };
+document.head.appendChild(ms);
+setTimeout(function () { if (window.__probeModule) rec('ES module <script type=module>', '成功', 'ok'); else if (!R['ES module <script type=module>']) rec('ES module <script type=module>', '未执行', 'bad'); }, 2500);
+try { new FontFace('ProbeFont2', 'url(./assets/probe-font.woff2)').load().then(function () { rec('@font-face 相对路径', '加载成功', 'ok'); }, function (e) { rec('@font-face 相对路径', '失败 ' + e.message, 'bad'); }); } catch (e) { rec('@font-face 相对路径', '异常', 'bad'); }
+
+// ---- storage & cross-instance ----
+(function () {
+  try { var prev = localStorage.getItem('probe.boots'); var n = prev ? JSON.parse(prev) : []; n.push(new Date().toISOString()); localStorage.setItem('probe.boots', JSON.stringify(n.slice(-10))); rec('localStorage 历次启动', n.length + ' 次（上次 ' + (n[n.length - 2] || '无') + '）'); }
+  catch (e) { rec('localStorage', '异常 ' + e.name, 'bad'); }
+  try {
+    var bc = new BroadcastChannel('probe'), seen = {};
+    bc.onmessage = function (m) { seen[m.data] = 1; rec('BroadcastChannel 看到的其他实例', Object.keys(seen).join(', ')); };
+    setInterval(function () { bc.postMessage(INST); }, 2000);
+    setTimeout(function () { if (!Object.keys(seen).length) rec('BroadcastChannel 看到的其他实例', '无（10 s 内）', 'wait'); }, 10000);
+  } catch (e) { rec('BroadcastChannel', '异常', 'bad'); }
+})();
+if (navigator.getBattery) navigator.getBattery().then(function (b) { rec('getBattery', '可用 · 充电 ' + b.charging + ' · ' + Math.round(b.level * 100) + '%'); }, function () { rec('getBattery', '拒绝', 'bad'); }); else rec('getBattery', '不存在', 'wait');
+
+// ---- input ----
+var INPUT = { move: 0, click: 0, down: 0, up: 0, wheel: 0, dbl: 0, key: 0, context: 0 };
+[['mousemove', 'move'], ['click', 'click'], ['mousedown', 'down'], ['mouseup', 'up'], ['wheel', 'wheel'], ['dblclick', 'dbl'], ['keydown', 'key'], ['contextmenu', 'context']].forEach(function (p) {
+  window.addEventListener(p[0], function (e) {
+    INPUT[p[1]]++;
+    if (p[0] !== 'mousemove' || INPUT.move % 20 === 1) ev('input-' + p[1], { x: e.clientX, y: e.clientY, btn: e.button, focus: document.hasFocus(), vis: document.visibilityState });
+    rec('输入计数', 'move ' + INPUT.move + ' · click ' + INPUT.click + ' · down/up ' + INPUT.down + '/' + INPUT.up + ' · wheel ' + INPUT.wheel + ' · dbl ' + INPUT.dbl + ' · key ' + INPUT.key);
+    if (p[0] === 'click') rec('最近点击坐标（CSS px）', e.clientX + ', ' + e.clientY + ' · 视口 ' + innerWidth + '×' + innerHeight);
+  }, { passive: true });
+});
+document.addEventListener('visibilitychange', function () { ev('visibility', document.visibilityState); rec('visibilityState', document.visibilityState); });
+
+// ---- rAF cadence (refresh rate / throttling) ----
+(function () { var n = 0, t = performance.now(); function f() { n++; var d = performance.now() - t; if (d > 5000) { rec('rAF 频率', (n * 1000 / d).toFixed(1) + ' Hz'); ev('raf', n * 1000 / d); n = 0; t = performance.now(); } requestAnimationFrame(f); } requestAnimationFrame(f); })();
+
+// ---- audio view ----
+setInterval(function () {
+  rec('音频回调', AUDIO_N ? (AUDIO_N + ' 次 · 最近峰值 bin ' + (PEAKS.length ? PEAKS[PEAKS.length - 1][1] : '-')) : '尚未收到（播放点声音）', AUDIO_N ? 'ok' : 'wait');
+  if (!BINS) return;
+  var c = document.getElementById('bins'), g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height);
+  for (var i = 0; i < 128; i++) { g.fillStyle = i < 64 ? '#7FA6A8' : '#C79A6B'; var v = Math.min(1, BINS[i]); g.fillRect(i * 8, 60 - v * 58, 6, v * 58); }
+}, 200);
+
+// ---- report to the local log server (also reveals the Origin header it receives) ----
+var sent = 0;
+function report() {
+  var body = JSON.stringify({ inst: INST, at: new Date().toISOString(), uptime: Date.now() - T0, results: R, events: LOG.splice(0), peaks: PEAKS.splice(0), input: INPUT });
+  fetch(SERVER + '/log', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body })
+    .then(function (r) { return r.json(); })
+    .then(function (j) { sent++; rec('日志服务', '已上报 ' + sent + ' 次 · 服务端看到 Origin = ' + JSON.stringify(j.origin)); })
+    .catch(function (e) { rec('日志服务', '上报失败（服务没开？）' + e.message, 'wait'); });
+}
+setInterval(report, 5000); setTimeout(report, 4000);
+</script>
+</body></html>

@@ -1,0 +1,13 @@
+{
+  "file": "index.html",
+  "type": "web",
+  "title": "Metastable M0 Probe",
+  "description": "经时不散 M0 实测探针：检测 WE 网页壁纸的渲染、输入、音频、媒体与 file:// 行为",
+  "general": {
+    "supportsaudioprocessing": true,
+    "properties": {
+      "logserver": { "order": 0, "text": "日志服务地址", "type": "textinput", "value": "http://127.0.0.1:47831" },
+      "marker": { "order": 1, "text": "实例标记（改一块屏试试另一块是否同步）", "type": "textinput", "value": "A" }
+    }
+  }
+}

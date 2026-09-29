@@ -1,0 +1,857 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>review</title></head><body><script>"use strict";
+(() => {
+  // src/gl/mat4.ts
+  var ident = () => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+  function mul(a, b, out = new Float32Array(16)) {
+    for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) {
+      let s = 0;
+      for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k];
+      out[c * 4 + r] = s;
+    }
+    return out;
+  }
+  var translate = (x, y, z) => {
+    const m = ident();
+    m[12] = x;
+    m[13] = y;
+    m[14] = z;
+    return m;
+  };
+  function rotX(t) {
+    const c = Math.cos(t), s = Math.sin(t), m = ident();
+    m[5] = c;
+    m[6] = s;
+    m[9] = -s;
+    m[10] = c;
+    return m;
+  }
+  function rotY(t) {
+    const c = Math.cos(t), s = Math.sin(t), m = ident();
+    m[0] = c;
+    m[2] = -s;
+    m[8] = s;
+    m[10] = c;
+    return m;
+  }
+  function rotZ(t) {
+    const c = Math.cos(t), s = Math.sin(t), m = ident();
+    m[0] = c;
+    m[1] = s;
+    m[4] = -s;
+    m[5] = c;
+    return m;
+  }
+  var about = (p, r) => mul(translate(p[0], p[1], p[2]), mul(r, translate(-p[0], -p[1], -p[2])));
+  function perspective(fovy, aspect, near, far) {
+    const f = 1 / Math.tan(fovy / 2), m = new Float32Array(16);
+    m[0] = f / aspect;
+    m[5] = f;
+    m[10] = (far + near) / (near - far);
+    m[11] = -1;
+    m[14] = 2 * far * near / (near - far);
+    return m;
+  }
+  function lookAt(eye, at, up) {
+    const z = norm(sub(eye, at)), x = norm(cross(up, z)), y = cross(z, x);
+    return new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, eye), -dot(y, eye), -dot(z, eye), 1]);
+  }
+  function frame(pos, fwd, up) {
+    const x = norm(fwd), z = norm(cross(x, up)), y = cross(z, x);
+    return new Float32Array([x[0], x[1], x[2], 0, y[0], y[1], y[2], 0, z[0], z[1], z[2], 0, pos[0], pos[1], pos[2], 1]);
+  }
+  var sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  var dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  var cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  var norm = (a) => {
+    const l = Math.hypot(a[0], a[1], a[2]) || 1;
+    return [a[0] / l, a[1] / l, a[2] / l];
+  };
+
+  // src/crane/rig.ts
+  var COLOR = { WHITE: 0, BLACK: 1, RED: 2, BILL: 3, LEG: 4 };
+  var PART = { BODY: 1, NECK: 2, HEAD: 3, WING_L: 4, WING_R: 5, LEG: 6, TAIL: 7, PRIMARY: 8 };
+  var B = { BODY: 0, NECK: 1, HEAD: 2, HUM_L: 3, FORE_L: 4, HAND_L: 5, HUM_R: 6, FORE_R: 7, HAND_R: 8, LEG_L: 9, LEG_R: 10, TAIL: 11 };
+  var BONES = 12;
+  var P = { shoulder: 0.1, shoulderY: 0.045, shoulderZ: 0.1, elbowZ: 0.46, wristZ: 0.86 };
+  var PIVOT = {
+    neck: [0.26, 0.02, 0],
+    head: [0.76, 0.03, 0],
+    shL: [P.shoulder, P.shoulderY, -P.shoulderZ],
+    elL: [0.12, P.shoulderY, -P.elbowZ],
+    wrL: [0.1, P.shoulderY, -P.wristZ],
+    shR: [P.shoulder, P.shoulderY, P.shoulderZ],
+    elR: [0.12, P.shoulderY, P.elbowZ],
+    wrR: [0.1, P.shoulderY, P.wristZ],
+    legL: [-0.16, -0.05, -0.05],
+    legR: [-0.16, -0.05, 0.05],
+    tail: [-0.3, 0.01, 0]
+  };
+  var Builder = class {
+    pos = [];
+    nrm = [];
+    attr = [];
+    tri(a, b, c, color, bone, part) {
+      const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+      const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(n[0], n[1], n[2]) || 1;
+      for (const p of [a, b, c]) {
+        this.pos.push(...p);
+        this.nrm.push(n[0] / l, n[1] / l, n[2] / l);
+        this.attr.push(color, bone, part, 0);
+      }
+    }
+    quad(a, b, c, d, color, bone, part) {
+      this.tri(a, b, c, color, bone, part);
+      this.tri(a, c, d, color, bone, part);
+    }
+    /** Ellipsoid via lat-long grid, optional per-vertex color function. */
+    ellipsoid(c, r, bone, part, color, nu = 14, nv = 9, taper = 0) {
+      const pt = (i, j) => {
+        const th = i / nu * Math.PI * 2, ph = j / nv * Math.PI - Math.PI / 2;
+        const k = 1 - taper * Math.max(0, Math.sin(ph));
+        return [c[0] + r[0] * Math.sin(ph), c[1] + r[1] * k * Math.cos(ph) * Math.cos(th), c[2] + r[2] * k * Math.cos(ph) * Math.sin(th)];
+      };
+      for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+        const a = pt(i, j), b = pt(i + 1, j), cc = pt(i + 1, j + 1), d = pt(i, j + 1);
+        const mid = [(a[0] + cc[0]) / 2, (a[1] + cc[1]) / 2, (a[2] + cc[2]) / 2];
+        const col = typeof color === "number" ? color : color(mid);
+        this.quad(a, d, cc, b, col, bone, part);
+      }
+    }
+    /** Tapered tube along a polyline. */
+    tube(pts, radii, bone, part, color, sides = 8) {
+      for (let k = 0; k < pts.length - 1; k++) {
+        const a = pts[k], b = pts[k + 1], ra = radii[k], rb = radii[k + 1];
+        const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(d[0], d[1], d[2]);
+        const t = [d[0] / l, d[1] / l, d[2] / l], up = Math.abs(t[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+        let n1 = [t[1] * up[2] - t[2] * up[1], t[2] * up[0] - t[0] * up[2], t[0] * up[1] - t[1] * up[0]];
+        const ln = Math.hypot(n1[0], n1[1], n1[2]);
+        n1 = n1.map((x) => x / ln);
+        const n2 = [t[1] * n1[2] - t[2] * n1[1], t[2] * n1[0] - t[0] * n1[2], t[0] * n1[1] - t[1] * n1[0]];
+        const ring = (p, r, s) => {
+          const q = s / sides * Math.PI * 2;
+          return [p[0] + r * (Math.cos(q) * n1[0] + Math.sin(q) * n2[0]), p[1] + r * (Math.cos(q) * n1[1] + Math.sin(q) * n2[1]), p[2] + r * (Math.cos(q) * n1[2] + Math.sin(q) * n2[2])];
+        };
+        for (let s = 0; s < sides; s++) this.quad(ring(a, ra, s), ring(b, rb, s), ring(b, rb, s + 1), ring(a, ra, s + 1), color, bone, part);
+      }
+    }
+    /** Double-sided cambered wing panel between two spanwise stations; black band on the trailing `blackFrac` of chord. */
+    wingPanel(z0, z1, lead, trail, side, bone, part, blackFrac, nx = 4, nz = 4) {
+      const camber = 0.035;
+      const pt = (i, k) => {
+        const u = k / nz, z = z0 + (z1 - z0) * u, le = lead[0] + (lead[1] - lead[0]) * u, te = trail[0] + (trail[1] - trail[0]) * u, f = i / nx;
+        const x = le + (te - le) * f;
+        return [x, P.shoulderY + camber * Math.sin(Math.PI * f) * (1 - 0.5 * u), side * z];
+      };
+      for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) {
+        const a = pt(i, k), b = pt(i + 1, k), c = pt(i + 1, k + 1), d = pt(i, k + 1);
+        const u = (k + 0.5) / nz, bf = blackFrac[0] + (blackFrac[1] - blackFrac[0]) * u;
+        const col = (i + 0.5) / nx > 1 - bf ? COLOR.BLACK : COLOR.WHITE;
+        if (side > 0) {
+          this.quad(a, b, c, d, col, bone, part);
+          this.quad(a, d, c, b, col, bone, part);
+        } else {
+          this.quad(a, d, c, b, col, bone, part);
+          this.quad(a, b, c, d, col, bone, part);
+        }
+      }
+    }
+    /** Feather-tip scallops along a trailing edge (x = te at spanwise z), giving the 工笔 feather rhythm. */
+    scallops(z0, z1, trail, side, bone, part, n, depth) {
+      for (let k = 0; k < n; k++) {
+        const u0 = k / n, u1 = (k + 1) / n, um = (u0 + u1) / 2;
+        const te = (u) => trail[0] + (trail[1] - trail[0]) * u, z = (u) => side * (z0 + (z1 - z0) * u);
+        const y = P.shoulderY;
+        const a = [te(u0), y, z(u0)], b = [te(u1), y, z(u1)], tip = [te(um) - depth, y - 4e-3, z(um + 0.12 / n)];
+        this.tri(a, tip, b, COLOR.BLACK, bone, part);
+        this.tri(a, b, tip, COLOR.BLACK, bone, part);
+      }
+    }
+    build() {
+      return { pos: new Float32Array(this.pos), nrm: new Float32Array(this.nrm), attr: new Uint8Array(this.attr), count: this.pos.length / 3 };
+    }
+  };
+  function buildCrane() {
+    const g = new Builder();
+    g.ellipsoid([-0.02, 0, 0], [0.33, 0.12, 0.13], B.BODY, PART.BODY, COLOR.WHITE, 16, 10, 0.55);
+    g.tube([[0.2, 0.02, 0], [0.4, 0.025, 0], [0.58, 0.03, 0], [0.74, 0.032, 0]], [0.05, 0.04, 0.034, 0.03], B.NECK, PART.NECK, COLOR.BLACK);
+    g.ellipsoid([0.8, 0.032, 0], [0.07, 0.042, 0.038], B.HEAD, PART.HEAD, (p) => p[1] > 0.058 && p[0] > 0.77 ? COLOR.RED : p[0] < 0.77 && p[1] > 0.035 ? COLOR.WHITE : COLOR.BLACK, 12, 8);
+    g.tube([[0.86, 0.03, 0], [0.97, 0.026, 0], [1.05, 0.022, 0]], [0.019, 0.013, 4e-3], B.HEAD, PART.HEAD, COLOR.BILL, 6);
+    for (const [s, bone] of [[-1, B.LEG_L], [1, B.LEG_R]]) {
+      g.tube([[-0.16, -0.05, 0.05 * s], [-0.5, -0.058, 0.045 * s], [-0.82, -0.064, 0.04 * s], [-0.9, -0.066, 0.04 * s]], [0.016, 0.011, 0.01, 9e-3], bone, PART.LEG, COLOR.LEG, 6);
+    }
+    for (let k = -3; k < 3; k++) {
+      const a = k / 3 * 0.5, b = (k + 1) / 3 * 0.5;
+      g.tri([-0.28, 0.01, 0], [-0.44, 0.012, Math.sin(a) * 0.14], [-0.44, 0.012, Math.sin(b) * 0.14], COLOR.WHITE, B.TAIL, PART.TAIL);
+      g.tri([-0.28, 0.01, 0], [-0.44, 0.012, Math.sin(b) * 0.14], [-0.44, 0.012, Math.sin(a) * 0.14], COLOR.WHITE, B.TAIL, PART.TAIL);
+    }
+    for (const side of [1, -1]) {
+      const [hum, fore, hand, part] = side > 0 ? [B.HUM_R, B.FORE_R, B.HAND_R, PART.WING_R] : [B.HUM_L, B.FORE_L, B.HAND_L, PART.WING_L];
+      g.wingPanel(0.06, P.elbowZ, [0.17, 0.16], [-0.38, -0.33], side, hum, part, [0.55, 0.5]);
+      g.wingPanel(P.elbowZ, P.wristZ, [0.16, 0.13], [-0.33, -0.26], side, fore, part, [0.5, 0.42]);
+      g.wingPanel(P.wristZ, 1, [0.13, 0.06], [-0.26, -0.18], side, hand, part, [0, 0], 3, 2);
+      g.scallops(0.06, P.elbowZ, [-0.38, -0.33], side, hum, part, 6, 0.05);
+      g.scallops(P.elbowZ, P.wristZ, [-0.33, -0.26], side, fore, part, 6, 0.045);
+      for (let k = 0; k < 10; k++) {
+        const f = k / 9;
+        const base = [0.02 - 0.2 * f, P.shoulderY - 4e-3 * k, side * (1 - 0.14 * f)];
+        const ang = 0.12 + 0.62 * f, len = 0.36 - 0.12 * f;
+        const dx = -Math.sin(ang), dz = side * Math.cos(ang);
+        const px = -dz * side, pz = dx * side;
+        const wBase = 0.085, wMid = 0.07, wTip = 0.018;
+        const at = (t, w, s) => [base[0] + dx * len * t + px * w * s / 2, base[1] - 0.012 * f * t, base[2] + dz * len * t + pz * w * s / 2];
+        const prim = PART.PRIMARY + k % 4 + (side > 0 ? 4 : 0);
+        const a0 = at(0, wBase, 1), b0 = at(0, wBase, -1), a1 = at(0.72, wMid, 1), b1 = at(0.72, wMid, -1), tip = at(1, wTip, 1), tip2 = at(1, wTip, -1);
+        for (const [p, q, r2, s2] of [[a0, b0, b1, a1], [a1, b1, tip2, tip]]) {
+          g.quad(p, q, r2, s2, COLOR.WHITE, hand, prim);
+          g.quad(p, s2, r2, q, COLOR.WHITE, hand, prim);
+        }
+      }
+    }
+    return g.build();
+  }
+  function poseBones(p, out = new Float32Array(16 * BONES)) {
+    const ph = p.flap + 0.3 * Math.sin(p.flap);
+    const a = p.amp, dihedral = 0.1 * (1 - a);
+    const shoulder = a * 0.62 * Math.cos(ph) + dihedral;
+    const elbow = a * 0.28 * Math.cos(ph - 0.6);
+    const wristUp = a * 0.42 * Math.cos(ph - 1.1);
+    const sweep = a * 0.55 * Math.max(0, Math.sin(ph)) + 0.12 * (1 - a);
+    const fold = p.fold;
+    const bob = -0.025 * a * Math.sin(ph);
+    const body = mul(rotX(p.bank), mul(rotZ(p.pitch), mul(ident(), new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, bob, 0, 1]))));
+    const set = (i, m) => out.set(m, i * 16);
+    set(B.BODY, body);
+    set(B.NECK, mul(body, about(PIVOT.neck, rotZ(-0.02 * a * Math.cos(ph) + fold * 1.2))));
+    const head = mul(body, about(PIVOT.neck, rotZ(fold * 1.2)));
+    set(B.HEAD, mul(head, about(PIVOT.head, mul(rotX(-p.bank * 0.85), rotZ(-p.pitch * 0.85 - fold * 1.15)))));
+    for (const side of [1, -1]) {
+      const [hum, fore, hand, sh, el, wr] = side > 0 ? [B.HUM_R, B.FORE_R, B.HAND_R, PIVOT.shR, PIVOT.elR, PIVOT.wrR] : [B.HUM_L, B.FORE_L, B.HAND_L, PIVOT.shL, PIVOT.elL, PIVOT.wrL];
+      const mHum = mul(body, about(sh, mul(rotX(-side * (shoulder * (1 - fold) - 0.35 * fold)), rotY(side * 1.25 * fold))));
+      const mFore = mul(mHum, about(el, mul(rotX(-side * elbow * (1 - fold)), rotY(-side * 2.6 * fold))));
+      const mHand = mul(mFore, about(wr, mul(rotX(-side * wristUp * (1 - fold)), rotY(side * (sweep * (1 - fold) + 2.4 * fold)))));
+      set(hum, mHum);
+      set(fore, mFore);
+      set(hand, mHand);
+    }
+    for (const [bone, pv] of [[B.LEG_L, PIVOT.legL], [B.LEG_R, PIVOT.legR]]) set(bone, mul(body, about(pv, rotZ(-1.45 * p.legsDown))));
+    set(B.TAIL, mul(body, about(PIVOT.tail, rotZ(0.05 * a * Math.sin(ph)))));
+    return out;
+  }
+
+  // src/crane/renderer.ts
+  var VS = `#version 300 es
+layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm; layout(location=2) in uvec4 aAttr;
+uniform mat4 uBones[${BONES}]; uniform mat4 uModel; uniform mat4 uVP;
+out vec3 vN; out vec3 vW; flat out uint vCol; flat out uint vPart;
+void main(){
+  mat4 M = uModel * uBones[aAttr.y];
+  vec4 w = M * vec4(aPos, 1.0);
+  vW = w.xyz; vN = mat3(M) * aNrm; vCol = aAttr.x; vPart = aAttr.z;
+  gl_Position = uVP * w;
+}`;
+  var FS = `#version 300 es
+precision highp float;
+in vec3 vN; in vec3 vW; flat in uint vCol; flat in uint vPart;
+uniform vec3 uKeyDir, uKeyCol, uAmbTop, uAmbBottom, uFlood, uCam; uniform float uInst;
+layout(location=0) out vec4 oCol; layout(location=1) out vec4 oId;
+vec3 base(uint c){
+  if (c == 0u) return vec3(0.933, 0.945, 0.925);   // \u6708\u767D plumage
+  if (c == 1u) return vec3(0.105, 0.125, 0.14);    // \u58A8 secondaries, neck
+  if (c == 2u) return vec3(0.71, 0.21, 0.17);      // \u4E39\u9876 bare crown
+  if (c == 3u) return vec3(0.56, 0.55, 0.42);      // olive bill
+  return vec3(0.23, 0.25, 0.26);                   // legs
+}
+void main(){
+  vec3 n = normalize(vN);
+  vec3 v = normalize(uCam - vW);
+  if (dot(n, v) < 0.0) n = -n;                      // thin panels are double-sided: light the face we see
+  float hemi = n.y * 0.5 + 0.5;
+  vec3 amb = mix(uAmbBottom, uAmbTop, hemi);
+  float key = clamp((dot(n, uKeyDir) + 0.5) / 1.5, 0.0, 1.0);   // wrap: a low sun still gilds the belly
+  float flood = clamp(-n.y * 0.75 + 0.25, 0.0, 1.0);
+  vec3 lit = amb + uKeyCol * key + uFlood * flood;
+  vec3 c = base(vCol);
+  // \u5DE5\u7B14 fills stay flat: lighting only modulates, it never models strongly.
+  float model = vPart >= 4u && vPart != 6u && vPart != 7u ? 0.3 : 0.42;   // wings stay nearly flat like \u5E73\u6D82
+  vec3 col = c * mix(vec3(1.0), lit, model) + (vCol == 1u ? 0.04 * lit : vec3(0.0));
+  oCol = vec4(col, 1.0);
+  oId = vec4(float(vPart) / 255.0, uInst / 255.0, 0.0, 1.0);
+}`;
+  var QUAD_VS = `#version 300 es
+in vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }`;
+  var RESOLVE_FS = `#version 300 es
+precision highp float;
+uniform sampler2D uCol; uniform sampler2D uId; uniform vec4 uInk; uniform vec2 uOrigin;
+out vec4 o;
+vec2 idAt(ivec2 q){ return texelFetch(uId, q, 0).rg; }
+void main(){
+  ivec2 b = ivec2(gl_FragCoord.xy - uOrigin) * 2;
+  vec4 c = vec4(0.0); float e = 0.0;
+  for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++) {
+    ivec2 q = b + ivec2(i, j);
+    c += texelFetch(uCol, q, 0);
+    vec2 s = idAt(q);
+    float diff = 0.0;
+    diff += float(any(greaterThan(abs(idAt(q + ivec2(1, 0)) - s), vec2(0.001))));
+    diff += float(any(greaterThan(abs(idAt(q + ivec2(0, 1)) - s), vec2(0.001))));
+    diff += float(any(greaterThan(abs(idAt(q + ivec2(-1, 0)) - s), vec2(0.001))));
+    diff += float(any(greaterThan(abs(idAt(q + ivec2(0, -1)) - s), vec2(0.001))));
+    e += min(1.0, diff);
+  }
+  c *= 0.25; e *= 0.25;
+  float a = e * uInk.a;
+  vec3 pm = c.rgb * (1.0 - a) + uInk.rgb * a;
+  o = vec4(pm, c.a * (1.0 - a) + a);
+}`;
+  function shader(gl, type, src) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) ?? "shader compile failed");
+    return s;
+  }
+  function program(gl, vs, fs) {
+    const p = gl.createProgram();
+    gl.attachShader(p, shader(gl, gl.VERTEX_SHADER, vs));
+    gl.attachShader(p, shader(gl, gl.FRAGMENT_SHADER, fs));
+    gl.bindAttribLocation(p, 0, "p");
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) ?? "link failed");
+    return p;
+  }
+  var CraneRenderer = class {
+    constructor(gl, mesh2) {
+      this.gl = gl;
+      this.prog = program(gl, VS, FS);
+      this.resolve = program(gl, QUAD_VS, RESOLVE_FS);
+      for (const n of ["uBones", "uModel", "uVP", "uKeyDir", "uKeyCol", "uAmbTop", "uAmbBottom", "uFlood", "uCam", "uInst"]) this.u[n] = gl.getUniformLocation(this.prog, n);
+      this.vao = gl.createVertexArray();
+      gl.bindVertexArray(this.vao);
+      const buf = (data, loc, size, int) => {
+        const b = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, b);
+        gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(loc);
+        if (int) gl.vertexAttribIPointer(loc, size, gl.UNSIGNED_BYTE, 0, 0);
+        else gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
+      };
+      buf(mesh2.pos, 0, 3, false);
+      buf(mesh2.nrm, 1, 3, false);
+      buf(mesh2.attr, 2, 4, true);
+      this.count = mesh2.count;
+      this.quad = gl.createVertexArray();
+      gl.bindVertexArray(this.quad);
+      const qb = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, qb);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      gl.bindVertexArray(null);
+    }
+    gl;
+    prog;
+    resolve;
+    vao;
+    quad;
+    count;
+    fbo = null;
+    col = null;
+    id = null;
+    depth = null;
+    w = 0;
+    h = 0;
+    u = {};
+    /** Allocate the 2× supersampled G-buffer for a canvas of w×h device pixels. */
+    resize(w, h) {
+      if (w === this.w && h === this.h) return;
+      const gl = this.gl;
+      this.w = w;
+      this.h = h;
+      const W = w * 2, H = h * 2;
+      const tex = (fmt) => {
+        const t = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.texStorage2D(gl.TEXTURE_2D, 1, fmt, W, H);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        return t;
+      };
+      this.col = tex(gl.RGBA8);
+      this.id = tex(gl.RGBA8);
+      this.depth = gl.createRenderbuffer();
+      gl.bindRenderbuffer(gl.RENDERBUFFER, this.depth);
+      gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, W, H);
+      this.fbo = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.col, 0);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, this.id, 0);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.depth);
+      gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error("crane G-buffer incomplete");
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    }
+    /** Start a frame: clear the whole G-buffer (ids 0 = background). */
+    begin() {
+      const gl = this.gl;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
+      gl.viewport(0, 0, this.w * 2, this.h * 2);
+      gl.disable(gl.SCISSOR_TEST);
+      gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]);
+      gl.clearBufferfv(gl.COLOR, 1, [0, 0, 0, 0]);
+      gl.clearBufferfi(gl.DEPTH_STENCIL, 0, 1, 0);
+      gl.enable(gl.DEPTH_TEST);
+      gl.disable(gl.CULL_FACE);
+      gl.disable(gl.BLEND);
+      gl.useProgram(this.prog);
+      gl.bindVertexArray(this.vao);
+    }
+    /** Viewport in canvas device pixels (origin bottom-left). */
+    viewport(x, y, w, h) {
+      const gl = this.gl;
+      gl.enable(gl.SCISSOR_TEST);
+      gl.viewport(x * 2, y * 2, w * 2, h * 2);
+      gl.scissor(x * 2, y * 2, w * 2, h * 2);
+    }
+    draw(vp, model, bones, cam, light, inst) {
+      const gl = this.gl, u = this.u;
+      gl.uniformMatrix4fv(u.uBones, false, bones);
+      gl.uniformMatrix4fv(u.uModel, false, model);
+      gl.uniformMatrix4fv(u.uVP, false, vp);
+      gl.uniform3fv(u.uKeyDir, light.keyDir);
+      gl.uniform3fv(u.uKeyCol, light.keyCol);
+      gl.uniform3fv(u.uAmbTop, light.ambTop);
+      gl.uniform3fv(u.uAmbBottom, light.ambBottom);
+      gl.uniform3fv(u.uFlood, light.flood);
+      gl.uniform3fv(u.uCam, cam);
+      gl.uniform1f(u.uInst, inst);
+      gl.drawArrays(gl.TRIANGLES, 0, this.count);
+    }
+    /** Resolve to the default framebuffer (premultiplied alpha) with ink lines. */
+    finish(ink) {
+      const gl = this.gl;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.disable(gl.SCISSOR_TEST);
+      gl.disable(gl.DEPTH_TEST);
+      gl.viewport(0, 0, this.w, this.h);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.useProgram(this.resolve);
+      gl.bindVertexArray(this.quad);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, this.col);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, this.id);
+      gl.uniform1i(gl.getUniformLocation(this.resolve, "uCol"), 0);
+      gl.uniform1i(gl.getUniformLocation(this.resolve, "uId"), 1);
+      gl.uniform4fv(gl.getUniformLocation(this.resolve, "uInk"), ink);
+      gl.uniform2f(gl.getUniformLocation(this.resolve, "uOrigin"), 0, 0);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+  };
+
+  // src/core/rng.ts
+  function mulberry32(seed) {
+    let s = seed >>> 0;
+    return () => {
+      s = s + 1831565813 >>> 0;
+      let t = s;
+      t = Math.imul(t ^ t >>> 15, t | 1);
+      t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function gauss(r) {
+    const u = Math.max(1e-12, r());
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r());
+  }
+
+  // src/sim/flock3d.ts
+  var DEFAULT_PARAMS = {
+    n: 20,
+    s: 3,
+    tau: 0.1,
+    theta: 40 * Math.PI / 180,
+    sigma: 0.02,
+    alpha: 270 * Math.PI / 180,
+    r_r: 1,
+    dr_a: 14,
+    kappa: 0.25,
+    r_th: 18,
+    k_v: 0.4,
+    h_band: 6
+  };
+  var Flock = class {
+    constructor(P2 = DEFAULT_PARAMS, seed = 1) {
+      this.P = P2;
+      this.rng = mulberry32(seed);
+      const n = P2.n;
+      this.p = new Float64Array(n * 3);
+      this.v = new Float64Array(n * 3);
+      this.nv = new Float64Array(n * 3);
+      for (let i = 0; i < n; i++) {
+        const a = this.rng() * Math.PI * 2, r = 2 + 4 * this.rng();
+        this.p[i * 3] = r * Math.cos(a);
+        this.p[i * 3 + 1] = -2 + 4 * this.rng();
+        this.p[i * 3 + 2] = r * Math.sin(a);
+        let vx = -Math.sin(a) + 0.2 * gauss(this.rng), vy = 0.2 * gauss(this.rng), vz = Math.cos(a) + 0.2 * gauss(this.rng);
+        const l = Math.hypot(vx, vy, vz);
+        this.v[i * 3] = vx / l;
+        this.v[i * 3 + 1] = vy / l;
+        this.v[i * 3 + 2] = vz / l;
+      }
+    }
+    P;
+    p;
+    v;
+    rng;
+    nv;
+    c = 1;
+    step(c = this.c) {
+      this.c = c;
+      const P2 = this.P, n = P2.n, p = this.p, v = this.v, out = this.nv;
+      const r_o = P2.r_r + c, r_a = r_o + P2.dr_a, cosHalf = Math.cos(P2.alpha / 2), maxTurn = P2.theta * P2.tau;
+      for (let i = 0; i < n; i++) {
+        const ix = i * 3, vx = v[ix], vy = v[ix + 1], vz = v[ix + 2];
+        let rx = 0, ry = 0, rz = 0, ox = vx, oy = vy, oz = vz, ax = 0, ay = 0, az = 0, nr = 0, no = 0, na = 0;
+        for (let j = 0; j < n; j++) {
+          if (j === i) continue;
+          const jx = j * 3, dx2 = p[jx] - p[ix], dy2 = p[jx + 1] - p[ix + 1], dz2 = p[jx + 2] - p[ix + 2];
+          const d = Math.hypot(dx2, dy2, dz2);
+          if (d < 1e-12) continue;
+          const ux = dx2 / d, uy = dy2 / d, uz = dz2 / d;
+          if (vx * ux + vy * uy + vz * uz <= cosHalf) continue;
+          if (d < P2.r_r) {
+            rx -= ux;
+            ry -= uy;
+            rz -= uz;
+            nr++;
+          } else if (d < r_o) {
+            ox += v[jx];
+            oy += v[jx + 1];
+            oz += v[jx + 2];
+            no++;
+          } else if (d < r_a) {
+            ax += ux;
+            ay += uy;
+            az += uz;
+            na++;
+          }
+        }
+        let sx, sy, sz;
+        const unit = (x, y, z) => {
+          const l = Math.hypot(x, y, z) || 1e-12;
+          return [x / l, y / l, z / l];
+        };
+        if (nr > 0) [sx, sy, sz] = unit(rx, ry, rz);
+        else if (no > 0 && na > 0) {
+          const o = unit(ox, oy, oz), a = unit(ax, ay, az);
+          [sx, sy, sz] = [0.5 * (o[0] + a[0]), 0.5 * (o[1] + a[1]), 0.5 * (o[2] + a[2])];
+        } else if (no > 0) [sx, sy, sz] = unit(ox, oy, oz);
+        else if (na > 0) [sx, sy, sz] = unit(ax, ay, az);
+        else [sx, sy, sz] = [vx, vy, vz];
+        const px = p[ix], py = p[ix + 1], pz = p[ix + 2], rho = Math.hypot(px, pz);
+        const taper = Math.max(0, Math.min(1, 1 - (rho / P2.r_th) ** 2));
+        if (rho > 1e-9) {
+          sx += -P2.kappa * taper * px / rho;
+          sz += -P2.kappa * taper * pz / rho;
+        }
+        sy += -P2.k_v * Math.max(-1.5, Math.min(1.5, py / P2.h_band));
+        const [dx, dy, dz] = unit(sx, sy, sz);
+        const dot2 = Math.max(-1, Math.min(1, vx * dx + vy * dy + vz * dz)), ang = Math.acos(dot2);
+        let [wx, wy, wz] = unit(dx - dot2 * vx, dy - dot2 * vy, dz - dot2 * vz);
+        const phi = Math.min(ang, maxTurn);
+        let nx = Math.cos(phi) * vx + Math.sin(phi) * wx, ny = Math.cos(phi) * vy + Math.sin(phi) * wy, nz = Math.cos(phi) * vz + Math.sin(phi) * wz;
+        let ex = gauss(this.rng) * P2.sigma, ey = gauss(this.rng) * P2.sigma, ez = gauss(this.rng) * P2.sigma;
+        const ed = ex * nx + ey * ny + ez * nz;
+        ex -= ed * nx;
+        ey -= ed * ny;
+        ez -= ed * nz;
+        [nx, ny, nz] = unit(nx + ex, ny + ey, nz + ez);
+        out[ix] = nx;
+        out[ix + 1] = ny;
+        out[ix + 2] = nz;
+        void wx;
+        void wy;
+        void wz;
+      }
+      for (let k = 0; k < n * 3; k++) {
+        v[k] = out[k];
+        p[k] += P2.s * P2.tau * v[k];
+      }
+    }
+    /** Order parameters: polarisation, rotation about the thermal axis, centroid distance from the axis. */
+    order() {
+      const n = this.P.n, p = this.p, v = this.v;
+      let mx = 0, my = 0, mz = 0, rot = 0, cx = 0, cz = 0;
+      for (let i = 0; i < n; i++) {
+        const ix = i * 3;
+        mx += v[ix];
+        my += v[ix + 1];
+        mz += v[ix + 2];
+        cx += p[ix];
+        cz += p[ix + 2];
+        const rho = Math.hypot(p[ix], p[ix + 2]) || 1e-9;
+        rot += (p[ix + 2] * v[ix] - p[ix] * v[ix + 2]) / rho;
+      }
+      return { op: Math.hypot(mx, my, mz) / n, axisRot: Math.abs(rot / n), escape: Math.hypot(cx / n, cz / n) };
+    }
+  };
+
+  // src/review/crane-review.ts
+  var WINGBEAT_HZ = 2.6;
+  var LIGHTS = {
+    day: { label: "\u663C", keyDir: norm3([0.3, 0.85, 0.4]), keyCol: [0.35, 0.34, 0.32], ambTop: [0.86, 0.9, 0.92], ambBottom: [0.9, 0.92, 0.92], flood: [0, 0, 0], sky: ["#2F6682", "#6E9BA2"], ink: [0.114, 0.137, 0.153, 0.85] },
+    dusk: { label: "\u660F", keyDir: norm3([0.95, -0.02, 0.3]), keyCol: [0.75, 0.46, 0.2], ambTop: [0.62, 0.62, 0.7], ambBottom: [0.7, 0.62, 0.58], flood: [0, 0, 0], sky: ["#3A4E6A", "#C79A6B"], ink: [0.114, 0.137, 0.153, 0.85] },
+    night: { label: "\u591C", keyDir: norm3([-0.3, 0.9, 0.2]), keyCol: [0.12, 0.14, 0.18], ambTop: [0.3, 0.34, 0.4], ambBottom: [0.26, 0.28, 0.32], flood: [0.55, 0.38, 0.2], sky: ["#0E1824", "#1C2E44"], ink: [0.04, 0.05, 0.06, 0.9] }
+  };
+  function norm3(v) {
+    const l = Math.hypot(v[0], v[1], v[2]);
+    return [v[0] / l, v[1] / l, v[2] / l];
+  }
+  var POSES = {
+    glide: () => ({ flap: 0, amp: 0, bank: 0, pitch: 0.04, fold: 0, legsDown: 0 }),
+    flap: (t) => ({ flap: t * WINGBEAT_HZ * 2 * Math.PI, amp: 1, bank: 0, pitch: 0.02, fold: 0, legsDown: 0 }),
+    bank: (t) => ({ flap: t * WINGBEAT_HZ * 2 * Math.PI, amp: 0.25, bank: 0.5, pitch: 0.05, fold: 0, legsDown: 0 }),
+    stand: (t) => ({ flap: 0, amp: 0, bank: 0, pitch: -0.12 + 0.02 * Math.sin(t * 0.7), fold: 1, legsDown: 1 })
+  };
+  var POSE_ZH = { glide: "\u6ED1\u7FD4", flap: "\u632F\u7FC5", bank: "\u4FA7\u503E", stand: "\u7AD9\u7ACB" };
+  document.title = "\u9E64\u6837\u7247 \xB7 P1";
+  document.body.innerHTML = `
+<style>
+  :root { --bg:#DCE3DE; --ink:#1D2327; --muted:#55656A; --bronze:#7C6840; --rule:rgba(29,35,39,.16); --panel:#EDF1EC; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0E151A; --ink:#E3E9E6; --muted:#93A3A6; --bronze:#BFA170; --rule:rgba(227,233,230,.13); --panel:#152029; color-scheme: dark; } }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:"Noto Serif SC","Songti SC","SimSun",serif; }
+  .wrap { max-width:1280px; margin:0 auto; padding:28px clamp(16px,3vw,40px) 60px; display:grid; gap:26px; }
+  h1 { margin:0; font-size:34px; letter-spacing:.08em; } h2 { margin:0 0 10px; font-size:19px; letter-spacing:.1em; }
+  p { margin:.5em 0; line-height:1.85; max-width:70ch; } .muted { color:var(--muted); font-size:14px; }
+  .bar { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0 12px; }
+  button { font:inherit; font-size:13.5px; border:1px solid var(--rule); background:transparent; color:var(--ink); border-radius:999px; padding:5px 13px; cursor:pointer; }
+  button[aria-pressed="true"] { border-color:var(--bronze); background:var(--panel); }
+  .hero { position:relative; width:min(100%,520px); aspect-ratio:1; border-radius:4px; overflow:hidden; touch-action:none; cursor:grab; }
+  .grid { position:relative; display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:6px; }
+  .cell { position:relative; aspect-ratio:1; border-radius:3px; display:grid; place-items:center; }
+  .cell span { position:absolute; left:6px; top:4px; font-size:11.5px; color:rgba(238,241,236,.8); font-family:Consolas,monospace; }
+  .flock { position:relative; width:100%; aspect-ratio:16/10; border-radius:4px; overflow:hidden; }
+  canvas.gl { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:2; }
+  .size64 { width:64px; height:64px; } .size128 { width:128px; height:128px; }
+  .box { outline:1px dashed rgba(238,241,236,.25); }
+  .row-label { grid-column:1/-1; font-size:13px; color:var(--muted); margin-top:6px; }
+</style>
+<div class="wrap">
+  <header><h1>\u9E64\u6837\u7247 \xB7 P1 \u95F8\u95E8</h1>
+    <p>\u8FD9\u662F\u6B63\u5F0F\u7248\u7684\u4E39\u9876\u9E64\uFF1A\u7A0B\u5E8F\u5316 3D \u7F51\u683C\u300112 \u6839\u9AA8\u9ABC\u3001\u5DE5\u7B14\u6E32\u67D3\uFF08\u5E73\u6D82 + \u67D4\u5149 + \u6309\u5F62\u4F53\u5206\u5757\u7684\u767D\u63CF\u58A8\u7EBF\uFF09\u3002\u8BF7\u5224\u65AD\u4E24\u4EF6\u4E8B\uFF1A<b>\u50CF\u4E0D\u50CF\u300A\u745E\u9E64\u56FE\u300B\u91CC\u7684\u9E64</b>\uFF0C\u4EE5\u53CA<b>\u5728 64 px \u7684\u771F\u5B9E\u5C3A\u5BF8\u4E0B\u8FD8\u8BFB\u4E0D\u8BFB\u5F97\u51FA\u6765</b>\u3002</p>
+    <p class="muted">\u751F\u7269\u5B66\uFF1A\u7FFC\u5C16\uFF08\u521D\u7EA7\u98DE\u7FBD\uFF09\u767D\uFF0C\u5185\u4FA7\u540E\u7F18\uFF08\u6B21\u7EA7\u3001\u4E09\u7EA7\u98DE\u7FBD\uFF09\u9ED1\uFF0C\u9888\u9ED1\uFF0C\u4E39\u9876\u4E3A\u88F8\u76AE\uFF0C\u5599\u6A44\u6984\u7070\uFF0C\u98DE\u884C\u65F6\u9888\u4F38\u76F4\u3001\u817F\u540E\u4F38\u3002\u7FFC\u62CD\u9891\u7387\u6682\u53D6 ${WINGBEAT_HZ} Hz\uFF08\u5F85\u6838\uFF1A\u6309 Pennycuick \u9E1F\u7C7B\u7FFC\u62CD\u5F02\u901F\u516C\u5F0F\u4F30\u7B97\u7EA6 3 Hz\uFF0C\u5C1A\u65E0\u4E39\u9876\u9E64\u5B9E\u6D4B\u6765\u6E90\uFF09\u3002\u5BF9\u7167\u539F\u4F5C\uFF1A\u300A\u745E\u9E64\u56FE\u300B\uFF08\u8FBD\u5B81\u7701\u535A\u7269\u9986\u85CF\uFF0C\u516C\u7248\uFF09\u53EF\u5728\u7EF4\u57FA\u5171\u4EAB\u8D44\u6E90\u67E5\u770B\u3002</p>
+  </header>
+  <section><h2>\u4E00 \xB7 \u8F6C\u53F0</h2><div class="bar" id="heroPose"></div><div class="bar" id="heroLight"></div>
+    <div class="hero" id="hero"><canvas class="gl" id="cvHero"></canvas></div><p class="muted">\u62D6\u52A8\u65CB\u8F6C\u3002\u89C6\u89D2\u9ED8\u8BA4\u662F\u58C1\u7EB8\u91CC\u7684\u4EF0\u89C6\uFF08\u4ECE\u4E0B\u65B9\u7EA6 50\xB0 \u770B\uFF09\u3002</p></section>
+  <section><h2>\u4E8C \xB7 \u771F\u5B9E\u5C3A\u5BF8\u5BF9\u7167</h2><p class="muted">\u865A\u7EBF\u6846\u662F\u9E64\u5728\u5185\u5C4F\u4E0A\u5B9E\u9645\u5360\u7528\u7684\u50CF\u7D20\uFF1A\u8FDC\u5904\u7EA6 64 px\uFF0C\u8FD1\u5904\u7EA6 128 px\uFF08\u6309 2560\xD71600\u3001150% \u7F29\u653E\u4E0B\u7684\u7269\u7406\u50CF\u7D20\uFF09\u3002</p>
+    <div class="grid" id="grid"><canvas class="gl" id="cvGrid"></canvas></div></section>
+  <section><h2>\u4E09 \xB7 \u4E8C\u5341\u53EA\uFF0C\u771F\u5B9E\u6A21\u62DF</h2><div class="bar" id="flockBar"></div>
+    <div class="flock" id="flock"><canvas id="cvSky" style="position:absolute;inset:0;width:100%;height:100%"></canvas><canvas class="gl" id="cvFlock"></canvas></div>
+    <p class="muted" id="flockNote"></p></section>
+</div>`;
+  var mesh = buildCrane();
+  var dpr = Math.min(2, devicePixelRatio || 1);
+  function glFor(id) {
+    const cv = document.getElementById(id);
+    const gl = cv.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false });
+    if (!gl) throw new Error("WebGL2 unavailable");
+    return { cv, gl, r: new CraneRenderer(gl, mesh) };
+  }
+  function fit(cv) {
+    const b = cv.getBoundingClientRect();
+    const w = Math.max(2, Math.round(b.width * dpr)), h = Math.max(2, Math.round(b.height * dpr));
+    if (cv.width !== w || cv.height !== h) {
+      cv.width = w;
+      cv.height = h;
+    }
+    return { w, h };
+  }
+  function buttons(host, items, init, on) {
+    const el = document.getElementById(host);
+    let cur = init;
+    for (const [v, label] of items) {
+      const b = document.createElement("button");
+      b.textContent = label;
+      b.setAttribute("aria-pressed", String(v === init));
+      b.onclick = () => {
+        cur = v;
+        el.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+        on(v);
+      };
+      el.appendChild(b);
+    }
+    return () => cur;
+  }
+  function camBelow(d, el, az) {
+    return [d * Math.cos(el) * Math.cos(az), -d * Math.sin(el), d * Math.cos(el) * Math.sin(az)];
+  }
+  var hero = glFor("cvHero");
+  var heroPose = "glide";
+  var heroLight = "day";
+  var yaw = 0.6;
+  var dragging = false;
+  var lastX = 0;
+  buttons("heroPose", [["glide", "\u6ED1\u7FD4"], ["flap", "\u632F\u7FC5"], ["bank", "\u4FA7\u503E"], ["stand", "\u7AD9\u7ACB"]], heroPose, (v) => {
+    heroPose = v;
+  });
+  buttons("heroLight", [["day", "\u663C"], ["dusk", "\u660F"], ["night", "\u591C"]], heroLight, (v) => {
+    heroLight = v;
+    paintHeroBg();
+  });
+  var heroEl = document.getElementById("hero");
+  function paintHeroBg() {
+    const L = LIGHTS[heroLight];
+    heroEl.style.background = `linear-gradient(180deg, ${L.sky[0]}, ${L.sky[1]})`;
+  }
+  paintHeroBg();
+  heroEl.addEventListener("pointerdown", (e) => {
+    dragging = true;
+    lastX = e.clientX;
+    heroEl.setPointerCapture(e.pointerId);
+  });
+  heroEl.addEventListener("pointermove", (e) => {
+    if (dragging) {
+      yaw += (e.clientX - lastX) * 0.01;
+      lastX = e.clientX;
+    }
+  });
+  heroEl.addEventListener("pointerup", () => {
+    dragging = false;
+  });
+  var grid = glFor("cvGrid");
+  var gridEl = document.getElementById("grid");
+  var CELLS = [];
+  for (const light of ["day", "dusk", "night"]) {
+    const lab = document.createElement("div");
+    lab.className = "row-label";
+    lab.textContent = LIGHTS[light].label;
+    gridEl.appendChild(lab);
+    for (const px of [64, 128]) for (const pose of ["glide", "flap", "bank"]) {
+      const el = document.createElement("div");
+      el.className = "cell";
+      el.style.background = `linear-gradient(180deg, ${LIGHTS[light].sky[0]}, ${LIGHTS[light].sky[1]})`;
+      el.innerHTML = `<span>${px}px \xB7 ${POSE_ZH[pose]}</span>`;
+      const box = document.createElement("div");
+      box.className = `box size${px}`;
+      el.appendChild(box);
+      gridEl.appendChild(el);
+      CELLS.push({ el, box, light, pose, px });
+    }
+  }
+  var flockGL = glFor("cvFlock");
+  var sky = document.getElementById("cvSky");
+  var sg = sky.getContext("2d");
+  var flockLight = "day";
+  var crop = false;
+  buttons("flockBar", [["day", "\u663C"], ["dusk", "\u660F"], ["night", "\u591C"], ["full", "\u6574\u5C4F\u7F29\u7565"], ["crop", "1:1 \u5C40\u90E8"]], "day", (v) => {
+    if (v === "full") crop = false;
+    else if (v === "crop") crop = true;
+    else flockLight = v;
+  });
+  var sim = new Flock(void 0, 20260929);
+  for (let i = 0; i < 400; i++) sim.step(1.5);
+  var TIME_SCALE = 5;
+  var M2W = 5.2;
+  var prevP = Float64Array.from(sim.p);
+  var simAcc = 0;
+  var flap = Array.from({ length: 20 }, (_, i) => ({ ph: i * 1.3, on: i % 3 === 0, t: 1 + i % 5, amp: 0 }));
+  function windowVP(w, h) {
+    const eye = [0, 0, 0];
+    const pitch = 45 * Math.PI / 180, fwd = [0, Math.sin(pitch), -Math.cos(pitch)];
+    const view = lookAt(eye, [fwd[0], fwd[1], fwd[2]], [0, 1, 0]);
+    const proj = perspective(44 * Math.PI / 180, w / h, 1, 3e3);
+    proj[8] = -0.32;
+    let vp = mul(proj, view);
+    if (crop) {
+      const cx = 0.32, cy = 0.2, C = ident(), kk = Math.max(1, 2560 / w);
+      C[0] = kk;
+      C[5] = kk;
+      C[12] = -kk * cx;
+      C[13] = -kk * cy;
+      vp = mul(C, vp);
+    }
+    return { vp, eye };
+  }
+  var t0 = performance.now();
+  function frameLoop() {
+    const t = (performance.now() - t0) / 1e3;
+    {
+      const { w, h } = fit(hero.cv);
+      hero.r.resize(w, h);
+      hero.r.begin();
+      hero.r.viewport(0, 0, w, h);
+      const d = 3.8, eye = heroPose === "stand" ? [d * Math.cos(yaw), 0.2, d * Math.sin(yaw)] : camBelow(d, 0.87, yaw);
+      const vp = mul(perspective(0.62, w / h, 0.1, 50), lookAt(eye, [0.05, heroPose === "stand" ? -0.2 : 0, 0], [0, 1, 0]));
+      hero.r.draw(vp, rotY(0), poseBones(POSES[heroPose](t)), eye, LIGHTS[heroLight], 1);
+      hero.r.finish(LIGHTS[heroLight].ink);
+    }
+    {
+      const cv = grid.cv, { w, h } = fit(cv), cb = cv.getBoundingClientRect();
+      grid.r.resize(w, h);
+      grid.r.begin();
+      let inst = 1;
+      for (const c of CELLS) {
+        const b = c.box.getBoundingClientRect(), x = Math.round((b.left - cb.left) * dpr), y = Math.round((cb.bottom - b.bottom) * dpr), s = Math.round(c.px * dpr);
+        grid.r.viewport(x, y, s, s);
+        const eye = camBelow(6.2, 0.87, 2.3), vp = mul(perspective(0.45, 1, 0.1, 50), lookAt(eye, [0.05, 0, 0], [0, 1, 0]));
+        grid.r.draw(vp, rotY(0.5), poseBones(POSES[c.pose](t + inst * 0.13)), eye, LIGHTS[c.light], inst++);
+      }
+      grid.r.finish([0.114, 0.137, 0.153, 0.85]);
+    }
+    {
+      const { w, h } = fit(flockGL.cv);
+      fit(sky);
+      flockGL.r.resize(w, h);
+      const dt = 1 / 60;
+      simAcc += dt / TIME_SCALE;
+      while (simAcc >= sim.P.tau) {
+        prevP = Float64Array.from(sim.p);
+        sim.step(1.5);
+        simAcc -= sim.P.tau;
+      }
+      const a = simAcc / sim.P.tau, L = LIGHTS[flockLight], { vp, eye } = windowVP(w, h);
+      const g = sg.createLinearGradient(0, 0, 0, sky.height);
+      g.addColorStop(0, L.sky[0]);
+      g.addColorStop(1, L.sky[1]);
+      sg.fillStyle = g;
+      sg.fillRect(0, 0, sky.width, sky.height);
+      const proj = (x, y, z) => {
+        const c = [0, 0, 0, 0];
+        for (let r = 0; r < 4; r++) c[r] = vp[r] * x + vp[4 + r] * y + vp[8 + r] * z + vp[12 + r];
+        return [(c[0] / c[3] * 0.5 + 0.5) * sky.width, (1 - (c[1] / c[3] * 0.5 + 0.5)) * sky.height];
+      };
+      const p0 = proj(0, 58, -100), p1 = proj(0, 600, -100);
+      sg.strokeStyle = flockLight === "night" ? "rgba(232,183,122,.8)" : "rgba(42,50,56,.95)";
+      sg.lineWidth = Math.max(1.2, 3 * sky.width / 2560 * (crop ? 2560 / sky.width : 1));
+      sg.beginPath();
+      sg.moveTo(p0[0], p0[1]);
+      sg.lineTo(p1[0], p1[1]);
+      sg.stroke();
+      flockGL.r.begin();
+      flockGL.r.viewport(0, 0, w, h);
+      for (let i = 0; i < 20; i++) {
+        const ix = i * 3, px = prevP[ix] + (sim.p[ix] - prevP[ix]) * a, py = prevP[ix + 1] + (sim.p[ix + 1] - prevP[ix + 1]) * a, pz = prevP[ix + 2] + (sim.p[ix + 2] - prevP[ix + 2]) * a;
+        const pos = [px * M2W, 118 + py * M2W, -100 + pz * M2W], v = [sim.v[ix], sim.v[ix + 1], sim.v[ix + 2]];
+        const inward = [-pos[0], 0, -100 - pos[2]], il = Math.hypot(inward[0], inward[2]) || 1;
+        const bankSign = Math.sign(v[0] * inward[2] / il - v[2] * inward[0] / il);
+        const f = flap[i];
+        f.t -= dt;
+        if (f.t <= 0) {
+          f.on = !f.on;
+          f.t = f.on ? 1.2 + i % 4 * 0.6 : 3 + i % 7 * 0.9;
+        }
+        f.amp += ((f.on ? 1 : 0) - f.amp) * Math.min(1, dt * 2.5);
+        f.ph += f.amp > 0.03 ? WINGBEAT_HZ * 2 * Math.PI * dt : 0;
+        const model = frame(pos, [v[0], v[1] * 0.3, v[2]], [0, 1, 0]);
+        flockGL.r.draw(vp, model, poseBones({ flap: f.ph, amp: f.amp, bank: -0.22 * bankSign, pitch: 0.03, fold: 0, legsDown: 0 }), eye, L, i + 1);
+      }
+      flockGL.r.finish(L.ink);
+      document.getElementById("flockNote").textContent = `\u771F\u5B9E Couzin \u6A21\u62DF \xB7 c = 1.5 \xB7 \u65F6\u95F4\u653E\u6162 ${TIME_SCALE} \u500D \xB7 ${crop ? "1:1 \u5C40\u90E8\uFF1A\u8FD9\u5C31\u662F\u9E64\u5728 2560\xD71600 \u5185\u5C4F\u4E0A\u7684\u771F\u5B9E\u50CF\u7D20\u5927\u5C0F" : "\u6574\u5C4F\u7F29\u7565\uFF1A\u6574\u5E45\u5185\u5C4F\u6309\u6BD4\u4F8B\u7F29\u5230\u8FD9\u4E2A\u6846\u91CC"} \xB7 \u7ED5\u8F74\u73AF\u6D41 ${sim.order().axisRot.toFixed(2)}`;
+    }
+    requestAnimationFrame(frameLoop);
+  }
+  requestAnimationFrame(frameLoop);
+})();
+</script></body></html>
