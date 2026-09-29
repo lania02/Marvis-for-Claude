@@ -723,7 +723,7 @@ in vec2 p; out vec2 uv; void main(){ uv = p * 0.5 + 0.5; gl_Position = vec4(p, 0
   var SKY_FS = `#version 300 es
 precision highp float;
 in vec2 uv; out vec4 o;
-uniform vec2 uRes; uniform vec3 uSun; uniform float uSunAlt, uNight, uZone, uPitch, uF, uAspect, uShift;
+uniform vec2 uRes; uniform vec3 uSun; uniform float uSunAlt, uNight, uPitch, uF, uAspect, uShift;
 uniform vec3 uZen, uHor, uIcon, uDusk;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 vec3 toLin(vec3 c){ return pow(c, vec3(2.2)); }
@@ -779,14 +779,7 @@ void main(){
   col *= 1.0 + silk * mix(1.0, 0.5, uNight);
   // mineral grain (\u77F3\u9752 pigment): rare bright specks, sky only
   float grain = step(0.9965, hash(floor(px / 2.0) + 7.0)) * 0.05 * (1.0 - uNight);
-  // icon zone: the same sky, only quieter \u2014 no grain, a gentle darkening toward the left edge, and a luminance
-  // cap (Y <= 0.18) so white labels keep 4.5:1. No separate colour, so there is no seam where it meets the sky.
-  float x = uv.x, zone = 1.0 - smoothstep(uZone, uZone + 0.06, x);
-  col += grain * (1.0 - zone);
-  col *= 1.0 - 0.05 * zone * (1.0 - x / max(uZone + 0.06, 1e-3));
-  vec3 lin = toLin(col); float Y = dot(lin, vec3(0.2126, 0.7152, 0.0722));
-  if (Y > 0.175) lin *= mix(1.0, 0.175 / Y, zone);          // 0.175 leaves room for the dither
-  col = toSrgb(lin);
+  col += grain;
   col += (hash(px + 13.0) - 0.5) / 255.0;                           // dither: kills banding in night gradients
   o = vec4(col, 1.0);
 }`;
@@ -833,10 +826,10 @@ void main(){ o = texture(uTex, uv); }`;
       this.key = "";
     }
     /** Rebuild the cached sky if needed. Returns true when it was rebuilt. */
-    draw(w, h, sun, sunAlt, night, pal, zone) {
+    draw(w, h, sun, sunAlt, night, pal) {
       const gl2 = this.gl;
       if (w !== this.w || h !== this.h) this.alloc(w, h);
-      const key = `${Math.round(sunAlt * 20)}|${Math.round(night * 40)}|${zone}`;
+      const key = `${Math.round(sunAlt * 20)}|${Math.round(night * 40)}`;
       let rebuilt = false;
       if (key !== this.key) {
         rebuilt = true;
@@ -853,7 +846,6 @@ void main(){ o = texture(uTex, uv); }`;
         gl2.uniform3fv(U("uSun"), sun);
         gl2.uniform1f(U("uSunAlt"), sunAlt);
         gl2.uniform1f(U("uNight"), night);
-        gl2.uniform1f(U("uZone"), zone);
         gl2.uniform1f(U("uPitch"), CAM.pitchDeg * Math.PI / 180);
         gl2.uniform1f(U("uF"), 1 / Math.tan(CAM.fovDeg * Math.PI / 360));
         gl2.uniform1f(U("uAspect"), w / h);
@@ -1965,7 +1957,7 @@ in vec2 p; out vec2 uv; void main(){ uv = p * 0.5 + 0.5; gl_Position = vec4(p, 0
   var FS2 = `#version 300 es
 precision highp float;
 in vec2 uv; out vec4 o;
-uniform float uT, uLayer, uAspect, uNight, uLow, uFlood, uZone, uLower;
+uniform float uT, uLayer, uAspect, uNight, uLow, uFlood, uLower;
 uniform vec3 uCloud, uShade, uRim; uniform vec2 uSunScr;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -2001,8 +1993,6 @@ void main(){
   col += uRim * rim * uLow * 0.9;
   // night: floodlit undersides of the low clouds near the anchor
   col += vec3(0.9, 0.62, 0.36) * uFlood * uLayer * smoothstep(0.3, 0.0, abs(q.x - 0.66)) * 0.35 * d;
-  float zone = 1.0 - smoothstep(uZone, uZone + 0.06, q.x);
-  a *= 1.0 - zone;
   o = vec4(col * a, a);
 }`;
   var BLIT_FS2 = `#version 300 es
@@ -2072,7 +2062,6 @@ void main(){ o = texture(uTex, uv); }`;
       gl2.uniform1f(U("uNight"), p.night);
       gl2.uniform1f(U("uLow"), p.low);
       gl2.uniform1f(U("uFlood"), p.flood);
-      gl2.uniform1f(U("uZone"), p.zone);
       gl2.uniform1f(U("uLower"), p.lower);
       gl2.uniform3fv(U("uCloud"), p.cloud);
       gl2.uniform3fv(U("uShade"), p.shade);
@@ -2156,8 +2145,8 @@ void main(){ o = texture(uTex, uv); }`;
     return [Math.sin(a) * Math.cos(el), Math.sin(el), -Math.cos(a) * Math.cos(el)];
   }
   var setup = (cam) => {
-    const W = cam.w, H = cam.h, zoneX = 0.3 * W, ridge = ROOF.ridgeY * H;
-    return { W, H, zoneX, ridge, u: Math.max(1, W / 1800), inSky: (x, y) => x > zoneX && x < W && y > 0 && y < ridge, far: (d) => cam.project(d[0] * 1e4, d[1] * 1e4, d[2] * 1e4) };
+    const W = cam.w, H = cam.h, skyX0 = 0, ridge = ROOF.ridgeY * H;
+    return { W, H, skyX0, ridge, u: Math.max(1, W / 1800), inSky: (x, y) => x > skyX0 && x < W && y > 0 && y < ridge, far: (d) => cam.project(d[0] * 1e4, d[1] * 1e4, d[2] * 1e4) };
   };
   function drawCelestial(g, cam, sky, night) {
     const { W, H, inSky, far, u } = setup(cam);
@@ -2223,7 +2212,7 @@ void main(){ o = texture(uTex, uv); }`;
     }
   }
   function drawAir(g, cam, sky, s) {
-    const { W, H, zoneX, ridge, far, u } = setup(cam);
+    const { W, H, skyX0, ridge, far, u } = setup(cam);
     if (s.night > 0.05) {
       const sh = SHOWERS.find((x) => x.month === s.month && x.days.includes(s.day));
       if (sh) {
@@ -2231,7 +2220,7 @@ void main(){ o = texture(uTex, uv); }`;
         const at = r1 * 0.9, life = 0.6 / 1800;
         if (phase > at && phase < at + life) {
           const k = (phase - at) / life, rad = far(dirHaDec(wrap180(sky.lst - sh.ra), sh.dec));
-          const start = { x: zoneX + (0.1 + 0.8 * r1) * (W - zoneX), y: 0.1 * H + 0.3 * H * (r1 * 7 % 1) };
+          const start = { x: skyX0 + (0.1 + 0.8 * r1) * (W - skyX0), y: 0.1 * H + 0.3 * H * (r1 * 7 % 1) };
           const dx = start.x - rad.x, dy = start.y - rad.y, L = Math.hypot(dx, dy) || 1, len = 0.08 * W;
           const x1 = start.x + dx / L * len * k, y1 = start.y + dy / L * len * k;
           const lg = g.createLinearGradient(start.x, start.y, x1, y1);
@@ -2310,7 +2299,7 @@ void main(){ o = texture(uTex, uv); }`;
     gl2.addColorStop(0.55, "rgba(255,255,255,0.012)");
     gl2.addColorStop(1, "rgba(255,255,255,0)");
     g.fillStyle = gl2;
-    g.fillRect(zoneX, 0, W - zoneX, ridge);
+    g.fillRect(skyX0, 0, W - skyX0, ridge);
     if (s.lampGlow > 0.01) {
       const x = 0.4 * W, y = 0.7 * H, R = 0.07 * W, rg = g.createRadialGradient(x, y, 0, x, y, R);
       rg.addColorStop(0, css(C.warm, 0.015 * s.lampGlow));
@@ -2432,7 +2421,7 @@ void main(){ o = texture(uTex, uv); }`;
         this.frogState = { ...this.frogState, blink: 1, look: x > POD.x * W ? 1 : -1 };
         return;
       }
-      if (x < 0.28 * W || y > (ROOF.ridgeY - 0.01) * H) return;
+      if (y > (ROOF.ridgeY - 0.01) * H) return;
       this.flock.click(x, y, this.state?.collapseAllowed ?? true);
       this.rings.push({ x, y, t0: this.t, tau: Math.max(2, Math.min(25, this.flock.tau)) });
       if (this.rings.length > 12) this.rings.shift();
@@ -2499,7 +2488,7 @@ void main(){ o = texture(uTex, uv); }`;
       if (!this.state?.render) return;
       const W = this.w, H = this.h, sky = this.sky, pal = palAt(sky.sunAlt), night = nightOf(sky.sunAlt);
       const sun = sunWorld(sky);
-      this.back.draw(W, H, sun, sky.sunAlt, night, pal, 0.28);
+      this.back.draw(W, H, sun, sky.sunAlt, night, pal);
       const ck = `${W}x${H}`;
       if (night > 0.05 && (ck !== this.celKey || Math.abs(this.t - this.celAt) > 2 || Math.abs(sky.lst - this.lastLst) > 0.5)) {
         this.celKey = ck;
@@ -2515,7 +2504,7 @@ void main(){ o = texture(uTex, uv); }`;
       const sunScr = [(sp.x - W / 2) / sd, -(sp.y - H / 2) / sd];
       const lowSun = (1 - sstep(4, 15, sky.sunAlt)) * sstep(-5, -0.5, sky.sunAlt);
       const toSunset = (this.clock.now() - this.sunsetMs) / 1e3, lower = 0.03 * sstep(-240, -60, toSunset) * (1 - sstep(60, 300, toSunset));
-      this.clouds.update(W, H, { t: this.t, night, low: lowSun, flood: this.flood, zone: 0.28, lower, cloud: pal.cloud, shade: mix(pal.cloud, pal.zen, 0.35), rim: [1, 0.8, 0.55], sunScr });
+      this.clouds.update(W, H, { t: this.t, night, low: lowSun, flood: this.flood, lower, cloud: pal.cloud, shade: mix(pal.cloud, pal.zen, 0.35), rim: [1, 0.8, 0.55], sunScr });
       const glint = Math.round(lowSun * 10) / 10;
       const rk = `${W}x${H}|${Math.round(sky.sunAlt * 4)}|${glint}`;
       if (rk !== this.roofKey) {
@@ -2636,7 +2625,7 @@ void main(){ o = texture(uTex, uv); }`;
   <div class="bar"><span>\u65F6\u523B</span><input id="t" type="range" min="0" max="1439" step="1"><span id="tl" class="mono"></span>
     <button data-r="1" aria-pressed="true">1\xD7</button><button data-r="60">60\xD7</button><button data-r="600">600\xD7</button></div>
   <div class="bar" id="presets"></div>
-  <div class="bar"><button id="focus">\u4E13\u6CE8\u300C\u6B62\u300D</button><button id="dev">\u663E\u5F71</button><button id="icons">\u684C\u9762\u56FE\u6807</button><button id="recall">\u53EC\u56DE</button><button id="climb">\u53D1\u5C04\u6500\u722C\u8231</button><button id="audit">\u5BA1\u8BA1\uFF1A24 h \u56FE\u6807\u533A\u4EAE\u5EA6</button></div>
+  <div class="bar"><button id="focus">\u4E13\u6CE8\u300C\u6B62\u300D</button><button id="dev">\u663E\u5F71</button><button id="icons">\u684C\u9762\u56FE\u6807</button><button id="recall">\u53EC\u56DE</button><button id="climb">\u53D1\u5C04\u6500\u722C\u8231</button></div>
   <div class="frame" id="frame"><canvas id="gl"></canvas><canvas id="ov"></canvas></div>
   <div class="mono" id="stat"></div>
 </div>`;
@@ -2718,38 +2707,8 @@ void main(){ o = texture(uTex, uv); }`;
   toggle("icons", () => scene.icons, (v) => scene.icons = v);
   document.getElementById("recall").onclick = () => scene.flock.recall();
   document.getElementById("climb").onclick = () => scene.launchClimber();
-  async function audit() {
-    const out = [];
-    let maxY = 0, worst = "";
-    const toLin = (c) => Math.pow(c / 255, 2.2);
-    const saved = { ...clk };
-    for (let m = 0; m < 1440; m += 10) {
-      setTime(DAY0 + m * 6e4);
-      clk.rate = 0;
-      scene.update(0.016);
-      scene.render();
-      const W = cv.width, H = cv.height, zoneW = Math.floor(W * 0.26), px = new Uint8Array(zoneW * 4 * 8);
-      let y = 0;
-      for (let row = 0; row < 8; row++) {
-        gl.readPixels(0, Math.floor((row + 0.5) * H / 8), zoneW, 1, gl.RGBA, gl.UNSIGNED_BYTE, px.subarray(row * zoneW * 4, (row + 1) * zoneW * 4));
-      }
-      for (let i = 0; i < px.length; i += 4) y = Math.max(y, 0.2126 * toLin(px[i]) + 0.7152 * toLin(px[i + 1]) + 0.0722 * toLin(px[i + 2]));
-      if (y > maxY) {
-        maxY = y;
-        worst = `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-      }
-    }
-    Object.assign(clk, saved, { real0: performance.now() });
-    out.push(`\u56FE\u6807\u533A\u6700\u5927\u76F8\u5BF9\u4EAE\u5EA6 Y = ${maxY.toFixed(3)}\uFF08\u51FA\u73B0\u5728 ${worst}\uFF09\xB7 \u5224\u636E \u2264 0.18 \xB7 ${maxY <= 0.18 ? "\u901A\u8FC7" : "\u4E0D\u901A\u8FC7"}`);
-    window.__audit = { maxY, worst };
-    auditText = out.join("\n");
-  }
   var auditText = "";
-  document.getElementById("audit").onclick = () => {
-    void audit();
-  };
   window.__scene = scene;
-  window.__audit_run = audit;
   var tq = gl.getExtension("EXT_disjoint_timer_query_webgl2");
   var gpuMs = NaN;
   var queries = [];

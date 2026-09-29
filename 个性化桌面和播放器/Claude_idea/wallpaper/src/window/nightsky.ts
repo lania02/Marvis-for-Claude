@@ -21,8 +21,8 @@ export function dirHaDec(haDeg: number, decDeg: number): [number, number, number
 export interface NightState { t: number; night: number; flood: number; minute: number; month: number; day: number; climb: { h: number; passing: number } | null; lampGlow: number }
 
 const setup = (cam: WindowCamera) => {
-  const W = cam.w, H = cam.h, zoneX = 0.3 * W, ridge = ROOF.ridgeY * H;
-  return { W, H, zoneX, ridge, u: Math.max(1, W / 1800), inSky: (x: number, y: number) => x > zoneX && x < W && y > 0 && y < ridge, far: (d: number[]) => cam.project(d[0] * 1e4, d[1] * 1e4, d[2] * 1e4) };
+  const W = cam.w, H = cam.h, skyX0 = 0, ridge = ROOF.ridgeY * H;
+  return { W, H, skyX0, ridge, u: Math.max(1, W / 1800), inSky: (x: number, y: number) => x > skyX0 && x < W && y > 0 && y < ridge, far: (d: number[]) => cam.project(d[0] * 1e4, d[1] * 1e4, d[2] * 1e4) };
 };
 
 /** Celestial layer (stars, GEO chain, Moon): changes slowly — rendered offscreen and uploaded every ~2 s. */
@@ -66,7 +66,7 @@ export function drawCelestial(g: CanvasRenderingContext2D, cam: WindowCamera, sk
 
 /** Air layer (floodlight, climber, meteors, glass): animated every frame on the top overlay. */
 export function drawAir(g: CanvasRenderingContext2D, cam: WindowCamera, sky: Sky, s: NightState) {
-  const { W, H, zoneX, ridge, far, u } = setup(cam);
+  const { W, H, skyX0, ridge, far, u } = setup(cam);
   if (s.night > 0.05) {
     // meteors on shower peak nights: rare, slow, from the real radiant
     const sh = SHOWERS.find(x => x.month === s.month && x.days.includes(s.day));
@@ -75,7 +75,7 @@ export function drawAir(g: CanvasRenderingContext2D, cam: WindowCamera, sky: Sky
       const at = r1 * 0.9, life = 0.6 / 1800;
       if (phase > at && phase < at + life) {
         const k = (phase - at) / life, rad = far(dirHaDec(wrap180(sky.lst - sh.ra), sh.dec));
-        const start = { x: zoneX + (0.1 + 0.8 * r1) * (W - zoneX), y: 0.1 * H + 0.3 * H * ((r1 * 7) % 1) };
+        const start = { x: skyX0 + (0.1 + 0.8 * r1) * (W - skyX0), y: 0.1 * H + 0.3 * H * ((r1 * 7) % 1) };
         const dx = start.x - rad.x, dy = start.y - rad.y, L = Math.hypot(dx, dy) || 1, len = 0.08 * W;
         const x1 = start.x + (dx / L) * len * k, y1 = start.y + (dy / L) * len * k;
         const lg = g.createLinearGradient(start.x, start.y, x1, y1); lg.addColorStop(0, css(C.moon, 0)); lg.addColorStop(1, css(C.moon, 0.7 * s.night * (1 - k)));
@@ -109,8 +109,8 @@ export function drawAir(g: CanvasRenderingContext2D, cam: WindowCamera, sky: Sky
       for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2 + s.climb.passing; g.beginPath(); g.moveTo(c.x + Math.cos(a) * r * 0.3, c.y + Math.sin(a) * r * 0.2); g.lineTo(c.x + Math.cos(a) * r, c.y + Math.sin(a) * r * 0.7); g.stroke(); }
     }
   }
-  // window glass: faint reflection gradient; at night a trace of the watch-room lamp, kept out of the icon zone
+  // window glass: faint reflection gradient; at night a trace of the watch-room lamp
   const gl = g.createLinearGradient(0, 0, W, H); gl.addColorStop(0, 'rgba(255,255,255,0)'); gl.addColorStop(0.55, 'rgba(255,255,255,0.012)'); gl.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = gl; g.fillRect(zoneX, 0, W - zoneX, ridge);
+  g.fillStyle = gl; g.fillRect(skyX0, 0, W - skyX0, ridge);
   if (s.lampGlow > 0.01) { const x = 0.4 * W, y = 0.7 * H, R = 0.07 * W, rg = g.createRadialGradient(x, y, 0, x, y, R); rg.addColorStop(0, css(C.warm, 0.015 * s.lampGlow)); rg.addColorStop(1, css(C.warm, 0)); g.fillStyle = rg; g.fillRect(x - R, y - R, 2 * R, 2 * R); }
 }

@@ -1,4 +1,4 @@
-// Window backdrop: sky + silk + mineral grain + icon-zone clamp + dither, rendered into a cached texture
+// Window backdrop: sky + silk + mineral grain + dither, rendered into a cached texture
 // only when the sun moves (>0.05°) or the size changes, then blitted every frame.
 // P2 sky: analytic gradient anchored to the real sun direction (glow, horizon brightening); P4 swaps in the
 // Hillaire LUT, keeping this pass's interface.
@@ -11,7 +11,7 @@ in vec2 p; out vec2 uv; void main(){ uv = p * 0.5 + 0.5; gl_Position = vec4(p, 0
 const SKY_FS = `#version 300 es
 precision highp float;
 in vec2 uv; out vec4 o;
-uniform vec2 uRes; uniform vec3 uSun; uniform float uSunAlt, uNight, uZone, uPitch, uF, uAspect, uShift;
+uniform vec2 uRes; uniform vec3 uSun; uniform float uSunAlt, uNight, uPitch, uF, uAspect, uShift;
 uniform vec3 uZen, uHor, uIcon, uDusk;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 vec3 toLin(vec3 c){ return pow(c, vec3(2.2)); }
@@ -67,14 +67,7 @@ void main(){
   col *= 1.0 + silk * mix(1.0, 0.5, uNight);
   // mineral grain (石青 pigment): rare bright specks, sky only
   float grain = step(0.9965, hash(floor(px / 2.0) + 7.0)) * 0.05 * (1.0 - uNight);
-  // icon zone: the same sky, only quieter — no grain, a gentle darkening toward the left edge, and a luminance
-  // cap (Y <= 0.18) so white labels keep 4.5:1. No separate colour, so there is no seam where it meets the sky.
-  float x = uv.x, zone = 1.0 - smoothstep(uZone, uZone + 0.06, x);
-  col += grain * (1.0 - zone);
-  col *= 1.0 - 0.05 * zone * (1.0 - x / max(uZone + 0.06, 1e-3));
-  vec3 lin = toLin(col); float Y = dot(lin, vec3(0.2126, 0.7152, 0.0722));
-  if (Y > 0.175) lin *= mix(1.0, 0.175 / Y, zone);          // 0.175 leaves room for the dither
-  col = toSrgb(lin);
+  col += grain;
   col += (hash(px + 13.0) - 0.5) / 255.0;                           // dither: kills banding in night gradients
   o = vec4(col, 1.0);
 }`;
@@ -103,9 +96,9 @@ export class Backdrop {
     this.w = w; this.h = h; this.key = '';
   }
   /** Rebuild the cached sky if needed. Returns true when it was rebuilt. */
-  draw(w: number, h: number, sun: number[], sunAlt: number, night: number, pal: SkyPalette, zone: number): boolean {
+  draw(w: number, h: number, sun: number[], sunAlt: number, night: number, pal: SkyPalette): boolean {
     const gl = this.gl; if (w !== this.w || h !== this.h) this.alloc(w, h);
-    const key = `${Math.round(sunAlt * 20)}|${Math.round(night * 40)}|${zone}`;
+    const key = `${Math.round(sunAlt * 20)}|${Math.round(night * 40)}`;
     let rebuilt = false;
     if (key !== this.key) {
       rebuilt = true; this.key = key;
@@ -113,7 +106,7 @@ export class Backdrop {
       gl.useProgram(this.sky); gl.bindVertexArray(this.quad);
       const U = (n: string) => gl.getUniformLocation(this.sky, n);
       gl.uniform2f(U('uRes'), w, h); gl.uniform3fv(U('uSun'), sun); gl.uniform1f(U('uSunAlt'), sunAlt); gl.uniform1f(U('uNight'), night);
-      gl.uniform1f(U('uZone'), zone); gl.uniform1f(U('uPitch'), (CAM.pitchDeg * Math.PI) / 180);
+      gl.uniform1f(U('uPitch'), (CAM.pitchDeg * Math.PI) / 180);
       gl.uniform1f(U('uF'), 1 / Math.tan((CAM.fovDeg * Math.PI) / 360)); gl.uniform1f(U('uAspect'), w / h); gl.uniform1f(U('uShift'), 2 * CAM.tetherX - 1);
       gl.uniform3fv(U('uZen'), pal.zen); gl.uniform3fv(U('uHor'), pal.hor); gl.uniform3fv(U('uIcon'), pal.icon); gl.uniform3fv(U('uDusk'), pal.dusk);
       gl.drawArrays(gl.TRIANGLES, 0, 3);

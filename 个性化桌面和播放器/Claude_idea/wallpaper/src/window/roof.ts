@@ -1,5 +1,5 @@
 // The 端门 anchor roof as a Canvas2D silhouette (P4 refines it into a multi-channel SDF). Layout is in
-// screen fractions (design plan §4) so it follows the icon zone and any aspect ratio.
+// screen fractions so it follows any aspect ratio.
 import { C, css, mix } from './palette';
 
 export const ROOF = { ridgeY: 0.80, band: 0.018, rx0: 0.345, rx1: 0.975, eaveY: 0.885, cx: 0.66 } as const;

@@ -11,7 +11,7 @@ in vec2 p; out vec2 uv; void main(){ uv = p * 0.5 + 0.5; gl_Position = vec4(p, 0
 const FS = `#version 300 es
 precision highp float;
 in vec2 uv; out vec4 o;
-uniform float uT, uLayer, uAspect, uNight, uLow, uFlood, uZone, uLower;
+uniform float uT, uLayer, uAspect, uNight, uLow, uFlood, uLower;
 uniform vec3 uCloud, uShade, uRim; uniform vec2 uSunScr;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -47,8 +47,6 @@ void main(){
   col += uRim * rim * uLow * 0.9;
   // night: floodlit undersides of the low clouds near the anchor
   col += vec3(0.9, 0.62, 0.36) * uFlood * uLayer * smoothstep(0.3, 0.0, abs(q.x - 0.66)) * 0.35 * d;
-  float zone = 1.0 - smoothstep(uZone, uZone + 0.06, q.x);
-  a *= 1.0 - zone;
   o = vec4(col * a, a);
 }`;
 
@@ -56,7 +54,7 @@ const BLIT_FS = `#version 300 es
 precision highp float; in vec2 uv; out vec4 o; uniform sampler2D uTex;
 void main(){ o = texture(uTex, uv); }`;
 
-export interface CloudParams { t: number; night: number; low: number; flood: number; zone: number; lower: number; cloud: number[]; shade: number[]; rim: number[]; sunScr: [number, number] }
+export interface CloudParams { t: number; night: number; low: number; flood: number; lower: number; cloud: number[]; shade: number[]; rim: number[]; sunScr: [number, number] }
 
 export class Clouds {
   private prog: WebGLProgram; private blit: WebGLProgram; private quad: WebGLVertexArrayObject;
@@ -88,7 +86,7 @@ export class Clouds {
     const gl = this.gl; gl.useProgram(this.prog); gl.bindVertexArray(this.quad); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.disable(gl.SCISSOR_TEST);
     const U = (n: string) => gl.getUniformLocation(this.prog, n);
     gl.uniform1f(U('uT'), p.t); gl.uniform1f(U('uAspect'), W / H); gl.uniform1f(U('uNight'), p.night); gl.uniform1f(U('uLow'), p.low);
-    gl.uniform1f(U('uFlood'), p.flood); gl.uniform1f(U('uZone'), p.zone); gl.uniform1f(U('uLower'), p.lower);
+    gl.uniform1f(U('uFlood'), p.flood); gl.uniform1f(U('uLower'), p.lower);
     gl.uniform3fv(U('uCloud'), p.cloud); gl.uniform3fv(U('uShade'), p.shade); gl.uniform3fv(U('uRim'), p.rim); gl.uniform2fv(U('uSunScr'), p.sunScr);
     this.layers.forEach((l, k) => { gl.bindFramebuffer(gl.FRAMEBUFFER, l.fbo); gl.viewport(0, 0, w, h); gl.uniform1f(U('uLayer'), k); gl.drawArrays(gl.TRIANGLES, 0, 3); });
   }

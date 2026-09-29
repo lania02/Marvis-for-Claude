@@ -76,7 +76,7 @@ export class WindowScene {
     const W = this.w, H = this.h;
     if (Math.hypot(x - DIAL.x * W, y - DIAL.y * H) < DIAL.r * W * 1.35) { this.develop = !this.develop; return; }
     if (Math.abs(x - POD.x * W) < 0.022 * W && Math.abs(y - POD.y * H) < 0.032 * H) { this.frogState = { ...this.frogState, blink: 1, look: x > POD.x * W ? 1 : -1 }; return; }
-    if (x < 0.28 * W || y > (ROOF.ridgeY - 0.01) * H) return;   // icon zone and roof are not sky
+    if (y > (ROOF.ridgeY - 0.01) * H) return;                  // the roof is not sky
     this.flock.click(x, y, this.state?.collapseAllowed ?? true);
     this.rings.push({ x, y, t0: this.t, tau: Math.max(2, Math.min(25, this.flock.tau)) });
     if (this.rings.length > 12) this.rings.shift();
@@ -133,7 +133,7 @@ export class WindowScene {
     if (!this.state?.render) return;
     const W = this.w, H = this.h, sky = this.sky, pal = palAt(sky.sunAlt), night = nightOf(sky.sunAlt);
     const sun = sunWorld(sky);
-    this.back.draw(W, H, sun, sky.sunAlt, night, pal, 0.28);
+    this.back.draw(W, H, sun, sky.sunAlt, night, pal);
     // celestial layer: stars, Moon, GEO chain — they move slowly, so redraw and upload about every 2 s
     const ck = `${W}x${H}`;
     if (night > 0.05 && (ck !== this.celKey || Math.abs(this.t - this.celAt) > 2 || Math.abs(sky.lst - this.lastLst) > 0.5)) {
@@ -145,7 +145,7 @@ export class WindowScene {
     const sunScr: [number, number] = [(sp.x - W / 2) / sd, -(sp.y - H / 2) / sd];
     const lowSun = (1 - sstep(4, 15, sky.sunAlt)) * sstep(-5, -0.5, sky.sunAlt);
     const toSunset = (this.clock.now() - this.sunsetMs) / 1000, lower = 0.03 * sstep(-240, -60, toSunset) * (1 - sstep(60, 300, toSunset));
-    this.clouds.update(W, H, { t: this.t, night, low: lowSun, flood: this.flood, zone: 0.28, lower, cloud: pal.cloud, shade: mix(pal.cloud, pal.zen, 0.35), rim: [1.0, 0.8, 0.55], sunScr });
+    this.clouds.update(W, H, { t: this.t, night, low: lowSun, flood: this.flood, lower, cloud: pal.cloud, shade: mix(pal.cloud, pal.zen, 0.35), rim: [1.0, 0.8, 0.55], sunScr });
     const glint = Math.round(lowSun * 10) / 10;
     const rk = `${W}x${H}|${Math.round(sky.sunAlt * 4)}|${glint}`;
     if (rk !== this.roofKey) { this.roofKey = rk; this.roofCanvas.width = W; this.roofCanvas.height = H; drawRoof(this.roofCanvas.getContext('2d')!, W, H, pal, glint); this.roofLayer.upload(this.roofCanvas); }

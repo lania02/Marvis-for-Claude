@@ -1,5 +1,4 @@
-// P2/P3 review page: the real window scene in a 16:10 frame, with a controllable clock and an audit
-// that fast-forwards 24 h and reads back icon-zone luminance from the rendered pixels.
+// P2–P4 review page: the real window scene in a 16:10 frame, with a controllable clock.
 import { WindowScene, Clock } from '../window/scene';
 import { findSunset } from '../astro/ephemeris';
 
@@ -25,7 +24,7 @@ document.body.innerHTML = `
   <div class="bar"><span>时刻</span><input id="t" type="range" min="0" max="1439" step="1"><span id="tl" class="mono"></span>
     <button data-r="1" aria-pressed="true">1×</button><button data-r="60">60×</button><button data-r="600">600×</button></div>
   <div class="bar" id="presets"></div>
-  <div class="bar"><button id="focus">专注「止」</button><button id="dev">显影</button><button id="icons">桌面图标</button><button id="recall">召回</button><button id="climb">发射攀爬舱</button><button id="audit">审计：24 h 图标区亮度</button></div>
+  <div class="bar"><button id="focus">专注「止」</button><button id="dev">显影</button><button id="icons">桌面图标</button><button id="recall">召回</button><button id="climb">发射攀爬舱</button></div>
   <div class="frame" id="frame"><canvas id="gl"></canvas><canvas id="ov"></canvas></div>
   <div class="mono" id="stat"></div>
 </div>`;
@@ -70,30 +69,8 @@ toggle('icons', () => scene.icons, v => (scene.icons = v));
 document.getElementById('recall')!.onclick = () => scene.flock.recall();
 document.getElementById('climb')!.onclick = () => scene.launchClimber();
 
-// Audit (P2 acceptance): step through 24 h in 10-min increments and read back the icon-zone pixels.
-async function audit() {
-  const out: string[] = []; let maxY = 0, worst = '';
-  const toLin = (c: number) => Math.pow(c / 255, 2.2);
-  const saved = { ...clk };
-  for (let m = 0; m < 1440; m += 10) {
-    setTime(DAY0 + m * 60000); clk.rate = 0; scene.update(0.016); scene.render();
-    const W = cv.width, H = cv.height, zoneW = Math.floor(W * 0.26), px = new Uint8Array(zoneW * 4 * 8);
-    let y = 0;
-    for (let row = 0; row < 8; row++) {
-      gl.readPixels(0, Math.floor((row + 0.5) * H / 8), zoneW, 1, gl.RGBA, gl.UNSIGNED_BYTE, px.subarray(row * zoneW * 4, (row + 1) * zoneW * 4));
-    }
-    for (let i = 0; i < px.length; i += 4) y = Math.max(y, 0.2126 * toLin(px[i]) + 0.7152 * toLin(px[i + 1]) + 0.0722 * toLin(px[i + 2]));
-    if (y > maxY) { maxY = y; worst = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; }
-  }
-  Object.assign(clk, saved, { real0: performance.now() });
-  out.push(`图标区最大相对亮度 Y = ${maxY.toFixed(3)}（出现在 ${worst}）· 判据 ≤ 0.18 · ${maxY <= 0.18 ? '通过' : '不通过'}`);
-  (window as unknown as { __audit: unknown }).__audit = { maxY, worst };
-  auditText = out.join('\n');
-}
 let auditText = '';
-document.getElementById('audit')!.onclick = () => { void audit(); };
 (window as unknown as { __scene: unknown; __audit_run: unknown }).__scene = scene;
-(window as unknown as { __audit_run: unknown }).__audit_run = audit;
 
 // GPU timing when available (debug readout only).
 const tq = gl.getExtension('EXT_disjoint_timer_query_webgl2') as null | { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number };
