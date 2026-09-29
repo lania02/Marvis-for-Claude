@@ -19,7 +19,7 @@ export function freshness(lastInputAgoS: number, minute: number, powerSave = fal
 export const FPS: Record<Freshness, number> = { gaze: 30, watch: 20, idle: 15, away: 2 };
 
 /** Night departure only happens while you are away: clock ≥ 02:00 (before dawn) and ≥ 45 min without input. */
-export const nightDepartureGate = (minute: number, lastInputAgoS: number, sunAlt: number) => minute >= 120 && sunAlt < -6 && lastInputAgoS >= 2700;
+export const nightDepartureGate = (minute: number, lastInputAgoS: number, sunAlt: number) => minute >= 120 && minute < 360 && sunAlt < -6 && lastInputAgoS >= 2700;
 
 export interface Inputs {
   paused: boolean; focus: boolean; freshness: Freshness; phase: FlockPhase;

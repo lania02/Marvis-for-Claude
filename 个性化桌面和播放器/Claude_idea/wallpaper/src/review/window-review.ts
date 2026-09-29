@@ -25,7 +25,7 @@ document.body.innerHTML = `
   <div class="bar"><span>时刻</span><input id="t" type="range" min="0" max="1439" step="1"><span id="tl" class="mono"></span>
     <button data-r="1" aria-pressed="true">1×</button><button data-r="60">60×</button><button data-r="600">600×</button></div>
   <div class="bar" id="presets"></div>
-  <div class="bar"><button id="focus">专注「止」</button><button id="dev">显影</button><button id="icons">桌面图标</button><button id="recall">召回</button><button id="audit">审计：24 h 图标区亮度</button></div>
+  <div class="bar"><button id="focus">专注「止」</button><button id="dev">显影</button><button id="icons">桌面图标</button><button id="recall">召回</button><button id="climb">发射攀爬舱</button><button id="audit">审计：24 h 图标区亮度</button></div>
   <div class="frame" id="frame"><canvas id="gl"></canvas><canvas id="ov"></canvas></div>
   <div class="mono" id="stat"></div>
 </div>`;
@@ -67,6 +67,7 @@ toggle('focus', () => scene.focus, v => (scene.focus = v));
 toggle('dev', () => scene.develop, v => (scene.develop = v));
 toggle('icons', () => scene.icons, v => (scene.icons = v));
 document.getElementById('recall')!.onclick = () => scene.flock.recall();
+document.getElementById('climb')!.onclick = () => scene.launchClimber();
 
 // Audit (P2 acceptance): step through 24 h in 10-min increments and read back the icon-zone pixels.
 async function audit() {

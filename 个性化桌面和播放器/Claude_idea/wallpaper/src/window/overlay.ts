@@ -13,11 +13,10 @@ export interface OverlayState {
   t: number; night: number; flood: number; dim: number; focus: boolean;
   lambda: number; lambdaArg: number; valid: boolean; dark: number; h1: number; h1Visible: boolean;
   develop: boolean; readouts: string[]; rings: Ring[]; roofCol: number[];
-  frog: { blink: number; look: number }; agents: Array<number | 'dan'>; icons: boolean; clock: string;
+  frog: { blink: number; look: number; moonWatch: number; scarf: boolean }; agents: Array<number | 'dan'>; icons: boolean; clock: string;
 }
 
 export function drawOverlay(g: CanvasRenderingContext2D, W: number, H: number, s: OverlayState, hist: Array<[number, number]>) {
-  g.clearRect(0, 0, W, H);
   const lw = Math.max(1, W / 1800);
   // ---- anchor lamps (come on one by one with the floodlights)
   const ax = ROOF.cx * W, ay = (ROOF.ridgeY - 0.026) * H;
@@ -27,7 +26,15 @@ export function drawOverlay(g: CanvasRenderingContext2D, W: number, H: number, s
   g.fillStyle = css(s.roofCol); g.fillRect(cx - w * 0.62, cy + h * 0.46, w * 1.24, h * 0.14);
   roundRect(g, cx - w / 2, cy - h / 2, w, h, w * 0.42); g.fillStyle = css(C.warm, 0.22 + 0.28 * s.night); g.fill(); g.strokeStyle = css(C.bronze, 0.85); g.lineWidth = lw; g.stroke();
   if (s.night > 0.2) { const R = 0.04 * W, rg = g.createRadialGradient(cx, cy, 0, cx, cy, R); rg.addColorStop(0, css(C.warm, 0.18 * s.night)); rg.addColorStop(1, css(C.warm, 0)); g.fillStyle = rg; g.fillRect(cx - R, cy - R, 2 * R, 2 * R); }
-  g.strokeStyle = 'rgba(95,120,80,.8)'; g.lineWidth = Math.max(1, W / 1600); g.beginPath(); g.moveTo(cx - w * 0.25, cy + h * 0.44); g.quadraticCurveTo(cx - w * 0.32, cy + h * 0.1, cx - w * 0.18, cy - h * 0.05); g.stroke();
+  g.fillStyle = 'rgba(70,92,58,.85)'; g.beginPath(); g.ellipse(cx, cy + h * 0.42, w * 0.44, h * 0.08, 0, 0, Math.PI * 2); g.fill();      // moss floor
+  g.strokeStyle = 'rgba(95,120,80,.85)'; g.lineWidth = Math.max(1, W / 1600);                                                           // fern with leaflets
+  g.beginPath(); g.moveTo(cx - w * 0.25, cy + h * 0.42); g.quadraticCurveTo(cx - w * 0.34, cy + h * 0.08, cx - w * 0.16, cy - h * 0.1); g.stroke();
+  for (let k = 1; k < 6; k++) { const t = k / 6, fx = cx - w * (0.25 + 0.06 * Math.sin(t * 3)), fy = cy + h * (0.42 - 0.5 * t); g.beginPath(); g.moveTo(fx, fy); g.lineTo(fx - w * 0.08 * (1 - t), fy - h * 0.04); g.moveTo(fx, fy); g.lineTo(fx + w * 0.06 * (1 - t), fy - h * 0.05); g.stroke(); }
+  for (let k = 0; k < 7; k++) {                                                                                                       // condensation; one bead slides down now and then
+    const sx = cx - w * 0.36 + ((k * 37) % 70) / 70 * w * 0.72, slide = k === Math.floor(s.t / 97) % 7 ? ((s.t % 97) / 97) : 0;
+    const sy = cy - h * 0.38 + ((k * 53) % 60) / 60 * h * 0.5 + slide * h * 0.45;
+    g.fillStyle = 'rgba(238,241,236,.35)'; g.beginPath(); g.arc(sx, sy, Math.max(0.6, W / 2400), 0, Math.PI * 2); g.fill();
+  }
   frog(g, cx + w * 0.05, cy + h * 0.24, 0.0072 * W, s);
   // ---- agent windows: warm = on duty, 丹 = waiting for you (the only glowing warm saturated colour)
   const y0 = 0.905 * H, wh = 0.024 * H, ww = 0.013 * W;
@@ -38,9 +45,18 @@ export function drawOverlay(g: CanvasRenderingContext2D, W: number, H: number, s
   });
   // ---- H1 ink: one stroke under the flock, its length = persistence of the ring's hole
   if (s.h1Visible && s.h1 > 0.05) {
-    const L = 0.2 * W * Math.min(1, s.h1 / 6), x0 = ROOF.cx * W - L / 2, y = 0.615 * H, th = 0.006 * H;
-    g.fillStyle = css(s.night > 0.5 ? C.moon : C.ink, s.night > 0.5 ? 0.45 : 0.6);
-    g.beginPath(); g.moveTo(x0, y); g.quadraticCurveTo(x0 + L * 0.1, y - th, x0 + L * 0.5, y - th * 0.8); g.quadraticCurveTo(x0 + L * 0.9, y - th * 0.7, x0 + L, y + th * 0.2); g.quadraticCurveTo(x0 + L * 0.6, y + th * 0.5, x0 + L * 0.1, y + th * 0.3); g.closePath(); g.fill();
+    // 飞白: a dry-brush stroke — many thin hairs with gaps where the brush runs dry toward the tail
+    const L = 0.2 * W * Math.min(1, s.h1 / 6), x0 = ROOF.cx * W - L / 2, y = 0.615 * H, th = 0.007 * H, ink = s.night > 0.5 ? C.moon : C.ink;
+    for (let k = 0; k < 14; k++) {
+      const off = (k / 13 - 0.5) * th * 1.6, dry = (k * 0.618) % 1;
+      g.strokeStyle = css(ink, (s.night > 0.5 ? 0.35 : 0.5) * (1 - 0.5 * Math.abs(k / 13 - 0.5)));
+      g.lineWidth = Math.max(0.7, th / 7);
+      for (let seg = 0; seg < 10; seg++) {
+        const a = seg / 10, b = (seg + 1) / 10; if (a > 0.45 && ((seg + k) % 3 === 0) && dry > 0.35) continue;     // dry gaps
+        const bend = (u: number) => y + off * (1 - 0.6 * u) - Math.sin(u * Math.PI) * th * 0.6;
+        g.beginPath(); g.moveTo(x0 + L * a, bend(a)); g.lineTo(x0 + L * b, bend(b)); g.stroke();
+      }
+    }
   }
   // ---- recovery rings: a bronze hairline that closes as the flock recovers (closure time = tau_hat)
   for (const r of s.rings) {
@@ -56,7 +72,15 @@ export function drawOverlay(g: CanvasRenderingContext2D, W: number, H: number, s
   if (dark > 0.01) {
     const cr = g.createRadialGradient(dx, dy, dr * 0.96, dx, dy, dr * 1.45); cr.addColorStop(0, css(C.duskGold, 0.75 * dark * (0.95 + 0.05 * Math.sin(s.t * 1.3)))); cr.addColorStop(1, css(C.duskGold, 0));
     g.fillStyle = cr; g.beginPath(); g.arc(dx, dy, dr * 1.45, 0, Math.PI * 2); g.fill();
-    g.fillStyle = `rgba(11,15,18,${0.94 * dark})`; g.beginPath(); g.arc(dx, dy, dr * Math.min(1, 0.2 + dark), 0, Math.PI * 2); g.fill();
+    // 墨入水: ink blooms outward from the centre in soft lobes and fills the disc
+    g.save(); g.beginPath(); g.arc(dx, dy, dr, 0, Math.PI * 2); g.clip();
+    for (let k = 0; k < 9; k++) {
+      const ang = k * 2.39996, reach = dr * Math.min(1.1, dark * (0.55 + 0.6 * ((k * 0.37) % 1))), cxk = dx + Math.cos(ang) * reach * 0.35, cyk = dy + Math.sin(ang) * reach * 0.35;
+      const rg = g.createRadialGradient(cxk, cyk, 0, cxk, cyk, reach); rg.addColorStop(0, `rgba(11,15,18,${0.5 * dark})`); rg.addColorStop(0.7, `rgba(11,15,18,${0.35 * dark})`); rg.addColorStop(1, 'rgba(11,15,18,0)');
+      g.fillStyle = rg; g.fillRect(dx - dr, dy - dr, 2 * dr, 2 * dr);
+    }
+    g.fillStyle = `rgba(11,15,18,${Math.max(0, dark - 0.6) * 2.2})`; g.fillRect(dx - dr, dy - dr, 2 * dr, 2 * dr);
+    g.restore();
   }
   g.strokeStyle = css(dark > 0.5 ? C.duskGold : C.bronze, 0.95); g.lineWidth = lw * 1.2; g.beginPath(); g.arc(dx, dy, dr, 0, Math.PI * 2); g.stroke();
   g.strokeStyle = css(C.bronze, 0.3); g.lineWidth = lw; g.beginPath(); g.arc(dx, dy, dr * 0.5, 0, Math.PI * 2); g.stroke();
@@ -80,7 +104,7 @@ function roundRect(g: CanvasRenderingContext2D, x: number, y: number, w: number,
 
 function frog(g: CanvasRenderingContext2D, x: number, y: number, s: number, st: OverlayState) {
   const asleep = st.focus, blink = asleep || st.frog.blink > 0.5 || (st.t % 6.3) < 0.14;
-  g.save(); g.translate(x, y);
+  g.save(); g.translate(x, y); g.rotate(st.frog.moonWatch * 0.06 * Math.sin(st.t * 0.9));
   g.fillStyle = css(C.frog); g.beginPath(); g.ellipse(-s * 0.95, s * 0.35, s * 0.42, s * 0.26, 0.3, 0, Math.PI * 2); g.ellipse(s * 0.95, s * 0.35, s * 0.42, s * 0.26, -0.3, 0, Math.PI * 2); g.fill();
   const breath = 1 + 0.04 * Math.sin(st.t * Math.PI);      // vocal-sac breathing, 0.5 Hz
   g.beginPath(); g.ellipse(0, 0, s * 1.05, s * 0.68 * breath, 0, 0, Math.PI * 2); g.fill();

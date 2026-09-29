@@ -13,7 +13,7 @@ export function perchPoints() {
   return { masts, ridge };
 }
 
-export function drawRoof(g: CanvasRenderingContext2D, W: number, H: number, pal: { roof: number[]; roofHi: number[] }) {
+export function drawRoof(g: CanvasRenderingContext2D, W: number, H: number, pal: { roof: number[]; roofHi: number[] }, glint = 0) {
   g.clearRect(0, 0, W, H);
   const ry = ROOF.ridgeY * H, band = ROOF.band * H, rx0 = ROOF.rx0 * W, rx1 = ROOF.rx1 * W, cx = ROOF.cx * W, eave = ROOF.eaveY * H, lw = Math.max(1, W / 2200);
   const roof = css(pal.roof), hi = pal.roofHi;
@@ -27,8 +27,14 @@ export function drawRoof(g: CanvasRenderingContext2D, W: number, H: number, pal:
   g.quadraticCurveTo(0.33 * W, eave + 0.004 * H, 0.29 * W, eave - 0.024 * H);
   g.quadraticCurveTo(0.32 * W, ry + band + 0.03 * H, rx0, ry + band); g.closePath(); g.fill();
   // 瓦垄 as heat-sink fins
-  g.strokeStyle = css(hi, 0.55); g.lineWidth = lw;
-  for (let u = 0; u <= 1.0001; u += 1 / 96) { const xt = rx0 + 0.008 * W + (rx1 - rx0 - 0.016 * W) * u, xb = 0.35 * W + 0.62 * W * u; g.beginPath(); g.moveTo(xt, ry + band); g.lineTo(xb, eave - 0.004 * H); g.stroke(); }
+  g.lineWidth = lw;
+  for (let u = 0; u <= 1.0001; u += 1 / 96) {
+    const xt = rx0 + 0.008 * W + (rx1 - rx0 - 0.016 * W) * u, xb = 0.35 * W + 0.62 * W * u;
+    // heat-sink fins catch a low sun (it sets on the right): an anisotropic glint that exists only near sunrise/sunset
+    const catchLight = glint * Math.pow(u, 1.5) * (0.6 + 0.4 * Math.sin(u * 190));
+    g.strokeStyle = css(mix(hi, [0.85, 0.62, 0.36], Math.min(1, catchLight)), 0.55 + 0.35 * catchLight);
+    g.beginPath(); g.moveTo(xt, ry + band); g.lineTo(xb, eave - 0.004 * H); g.stroke();
+  }
   g.strokeStyle = css(C.bronze, 0.35); g.beginPath(); g.moveTo(0.37 * W, eave); g.lineTo(0.95 * W, eave); g.stroke();
   // 斗拱 rhythm under the eave
   g.fillStyle = css(hi, 0.4); for (let x = 0.34 * W; x < 0.98 * W; x += 0.012 * W) g.fillRect(x, eave + 0.003 * H, 0.006 * W, 0.007 * H);

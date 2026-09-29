@@ -15,6 +15,27 @@ uniform vec2 uRes; uniform vec3 uSun; uniform float uSunAlt, uNight, uZone, uPit
 uniform vec3 uZen, uHor, uIcon, uDusk;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 vec3 toLin(vec3 c){ return pow(c, vec3(2.2)); }
+// --- single-scattering atmosphere (km); ground at sea level on the equator
+const float RE = 6360.0, RA = 6460.0, HR = 8.0, HM = 1.2;
+const vec3 BR = vec3(5.8e-3, 13.5e-3, 33.1e-3); const float BM = 21e-3;
+vec2 raySphere(vec3 o, vec3 d, float r){ float b = dot(o, d), c = dot(o, o) - r * r, h = b * b - c; if (h < 0.0) return vec2(-1.0); h = sqrt(h); return vec2(-b - h, -b + h); }
+vec3 scatter(vec3 d, vec3 s){
+  vec3 o = vec3(0.0, RE + 0.05, 0.0);
+  float tMax = raySphere(o, d, RA).y; float g = raySphere(o, d, RE).x; if (g > 0.0) tMax = min(tMax, g);
+  float dt = tMax / 12.0, odR = 0.0, odM = 0.0; vec3 sumR = vec3(0.0), sumM = vec3(0.0);
+  for (int i = 0; i < 12; i++) {
+    vec3 p = o + d * (float(i) + 0.5) * dt; float h = length(p) - RE;
+    float hr = exp(-h / HR) * dt, hm = exp(-h / HM) * dt; odR += hr; odM += hm;
+    vec2 ls = raySphere(p, s, RA); if (raySphere(p, s, RE).x > 0.0) continue;       // sample in Earth's shadow
+    float ldt = ls.y / 6.0, lR = 0.0, lM = 0.0;
+    for (int j = 0; j < 6; j++) { vec3 q = p + s * (float(j) + 0.5) * ldt; float hh = length(q) - RE; lR += exp(-hh / HR) * ldt; lM += exp(-hh / HM) * ldt; }
+    vec3 att = exp(-(BR * (odR + lR) + BM * 1.1 * (odM + lM)));
+    sumR += att * hr; sumM += att * hm;
+  }
+  float mu = dot(d, s), pR = 3.0 / (16.0 * 3.14159) * (1.0 + mu * mu);
+  float gg = 0.76, pM = 3.0 / (8.0 * 3.14159) * ((1.0 - gg * gg) * (1.0 + mu * mu)) / ((2.0 + gg * gg) * pow(1.0 + gg * gg - 2.0 * gg * mu, 1.5));
+  return 20.0 * (sumR * BR * pR + sumM * BM * pM);
+}
 vec3 toSrgb(vec3 c){ return pow(max(c, 0.0), vec3(1.0 / 2.2)); }
 void main(){
   vec2 ndc = uv * 2.0 - 1.0;
@@ -23,10 +44,19 @@ void main(){
   float el = asin(clamp(d.y, -1.0, 1.0));
   float g = acos(clamp(dot(d, uSun), -1.0, 1.0));
   vec3 col = mix(uHor, uZen, pow(clamp(el / 1.2, 0.0, 1.0), 0.55));
-  float low = 1.0 - smoothstep(4.0, 22.0, uSunAlt);                  // warm glow only when the sun is low
+  // Physical single scattering (Rayleigh + Mie) along the view ray, sun transmittance per sample.
+  vec3 phys = scatter(d, uSun);
+  float physL = dot(phys, vec3(0.2126, 0.7152, 0.0722));
+  vec3 physHue = phys / max(physL, 1e-4);
+  float low = 1.0 - smoothstep(4.0, 22.0, uSunAlt);
   float up = smoothstep(-8.0, -1.0, uSunAlt);
-  col += uDusk * exp(-g * g / 0.45) * low * up * 0.55;              // wide sun-side glow
-  col += vec3(1.0, 0.93, 0.8) * exp(-g * g / 0.012) * up * 0.18;    // tight aureole
+  // Grade into the palette: the palette sets value and family; physics lends the warm/cool drift near the
+  // sun and the brightness structure (strongest at low sun, where the real sky is most colourful).
+  float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+  vec3 graded = lum * physHue * mix(0.9, 1.25, clamp(physL * 4.0, 0.0, 1.0));
+  col = mix(col, graded, (0.1 + 0.18 * low) * up * (1.0 - smoothstep(0.3, 0.9, d.y)));   // physics tints the lower sky; the zenith stays 石青
+  col += uDusk * exp(-g * g / 0.45) * low * up * 0.35;              // sun-side glow
+  col += vec3(1.0, 0.93, 0.8) * exp(-g * g / 0.012) * up * 0.16;    // tight aureole
   col += uHor * pow(1.0 - clamp(el / 0.6, 0.0, 1.0), 6.0) * 0.08;   // horizon brightening
   // silk: warp and weft threads with irregular thickness, plus fibre noise
   vec2 px = gl_FragCoord.xy;
@@ -71,7 +101,7 @@ export class Backdrop {
     this.fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.tex, 0);
     this.w = w; this.h = h; this.key = '';
   }
-  /** Rebuild if needed, then draw. Returns true when the cache was rebuilt. */
+  /** Rebuild the cached sky if needed. Returns true when it was rebuilt. */
   draw(w: number, h: number, sun: number[], sunAlt: number, night: number, pal: SkyPalette, zone: number): boolean {
     const gl = this.gl; if (w !== this.w || h !== this.h) this.alloc(w, h);
     const key = `${Math.round(sunAlt * 20)}|${Math.round(night * 40)}|${zone}`;
@@ -87,12 +117,9 @@ export class Backdrop {
       gl.uniform3fv(U('uZen'), pal.zen); gl.uniform3fv(U('uHor'), pal.hor); gl.uniform3fv(U('uIcon'), pal.icon); gl.uniform3fv(U('uDusk'), pal.dusk);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); gl.disable(gl.BLEND);
-    gl.useProgram(this.blit); gl.bindVertexArray(this.quad);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.uniform1i(gl.getUniformLocation(this.blit, 'uTex'), 0);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
     return rebuilt;
   }
+  get texture() { return this.tex!; }
 }
 
 /** Blit an arbitrary RGBA canvas (premultiplied) over the framebuffer — used for the roof layer. */
@@ -113,11 +140,46 @@ export class LayerBlit {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src as TexImageSource);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   }
+  get texture() { return this.tex; }
   draw(w: number, h: number) {
     const gl = this.gl; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.useProgram(this.prog); gl.bindVertexArray(this.quad);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.uniform1i(gl.getUniformLocation(this.prog, 'uTex'), 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.BLEND);
+  }
+}
+
+const COMPOSE_FS = `#version 300 es
+precision highp float; in vec2 uv; out vec4 o;
+uniform sampler2D uSky, uCel, uHigh, uRoof, uLow; uniform float uCelOn;
+vec4 over(vec4 dst, vec4 src){ return vec4(src.rgb + dst.rgb * (1.0 - src.a), 1.0); }   // premultiplied "over"
+// Each layer is only fetched in the band where it can be non-zero (uv.y from the bottom):
+// high clouds above 0.33, the roof and low clouds below 0.34, stars and Moon above the ridge line.
+void main(){
+  vec4 c = texture(uSky, uv);
+  if (uCelOn > 0.5 && uv.y > 0.19) c = over(c, texture(uCel, uv));
+  if (uv.y > 0.33) c = over(c, texture(uHigh, uv));
+  else { c = over(c, texture(uRoof, uv)); if (uv.y > 0.1) c = over(c, texture(uLow, uv)); }
+  o = c;
+}`;
+
+/** One full-screen pass: sky → celestial → high clouds → roof → low clouds (instead of five blended blits). */
+export class Compositor {
+  private prog: WebGLProgram; private quad: WebGLVertexArrayObject; private loc: Record<string, WebGLUniformLocation | null> = {};
+  constructor(private gl: WebGL2RenderingContext) {
+    this.prog = program(gl, VS, COMPOSE_FS);
+    for (const n of ['uSky', 'uCel', 'uHigh', 'uRoof', 'uLow', 'uCelOn']) this.loc[n] = gl.getUniformLocation(this.prog, n);
+    this.quad = gl.createVertexArray()!; gl.bindVertexArray(this.quad);
+    const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null);
+  }
+  draw(w: number, h: number, t: { sky: WebGLTexture; cel: WebGLTexture; high: WebGLTexture; roof: WebGLTexture; low: WebGLTexture }, celOn: boolean) {
+    const gl = this.gl; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST);
+    gl.useProgram(this.prog); gl.bindVertexArray(this.quad);
+    const texs = [t.sky, t.cel, t.high, t.roof, t.low], names = ['uSky', 'uCel', 'uHigh', 'uRoof', 'uLow'];
+    texs.forEach((tx, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tx); gl.uniform1i(this.loc[names[i]], i); });
+    gl.uniform1f(this.loc.uCelOn, celOn ? 1 : 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 }

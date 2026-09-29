@@ -277,6 +277,7 @@ void main(){
   vec3 c = base(vCol);
   float model = vCol >= 5u ? 0.9 : (vPart >= 4u && vPart != 6u && vPart != 7u ? 0.3 : 0.42);
   vec3 col = c * mix(vec3(1.0), lit, model) + (vCol == 1u ? 0.04 * lit : vec3(0.0));
+  if (vCol == 5u) col += uKeyCol * sunlit * 0.45;          // the tether above the terminator catches the last sun
   oCol = vec4(col, 1.0);
   oId = vec4(float(vPart) / 255.0, uInst / 255.0, uInkW, 1.0);
 }`;
@@ -286,22 +287,19 @@ in vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }`;
 precision highp float;
 uniform sampler2D uCol; uniform sampler2D uId; uniform vec4 uInk; uniform vec2 uOrigin;
 out vec4 o;
-vec2 idAt(ivec2 q){ return texelFetch(uId, q, 0).rg; }
-float inkAt(ivec2 q){ return texelFetch(uId, q, 0).b; }
+// One output pixel = a 2\xD72 block of the supersampled G-buffer. Fetch the surrounding 4\xD74 id texels once,
+// then test each of the four subsamples against its four neighbours from registers.
 void main(){
-  ivec2 b = ivec2(gl_FragCoord.xy - uOrigin) * 2;
-  vec4 c = vec4(0.0); float e = 0.0;
-  for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++) {
-    ivec2 q = b + ivec2(i, j);
-    c += texelFetch(uCol, q, 0);
-    vec2 s = idAt(q);
-    float diff = 0.0;
-    diff += float(any(greaterThan(abs(idAt(q + ivec2(1, 0)) - s), vec2(0.001))));
-    diff += float(any(greaterThan(abs(idAt(q + ivec2(0, 1)) - s), vec2(0.001))));
-    diff += float(any(greaterThan(abs(idAt(q + ivec2(-1, 0)) - s), vec2(0.001))));
-    diff += float(any(greaterThan(abs(idAt(q + ivec2(0, -1)) - s), vec2(0.001))));
-    float w = max(max(inkAt(q), inkAt(q + ivec2(1, 0))), max(inkAt(q + ivec2(0, 1)), max(inkAt(q + ivec2(-1, 0)), inkAt(q + ivec2(0, -1)))));
-    e += min(1.0, diff) * w;
+  ivec2 b = ivec2(gl_FragCoord.xy - uOrigin) * 2 - 1;
+  vec3 n[16];
+  for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) n[j * 4 + i] = texelFetch(uId, b + ivec2(i, j), 0).rgb;
+  float e = 0.0; vec4 c = vec4(0.0);
+  for (int j = 1; j < 3; j++) for (int i = 1; i < 3; i++) {
+    c += texelFetch(uCol, b + ivec2(i, j), 0);
+    vec3 s = n[j * 4 + i], l = n[j * 4 + i - 1], r = n[j * 4 + i + 1], d = n[(j - 1) * 4 + i], u = n[(j + 1) * 4 + i];
+    float diff = float(any(greaterThan(abs(l.rg - s.rg), vec2(0.001))) || any(greaterThan(abs(r.rg - s.rg), vec2(0.001)))
+                    || any(greaterThan(abs(d.rg - s.rg), vec2(0.001))) || any(greaterThan(abs(u.rg - s.rg), vec2(0.001))));
+    e += diff * max(max(s.b, l.b), max(max(r.b, d.b), u.b));
   }
   c *= 0.25; e *= 0.25;
   float a = e * uInk.a;
@@ -447,12 +445,13 @@ void main(){
       const gl = this.gl, r = this.region;
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.disable(gl.DEPTH_TEST);
-      gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
       if (clear) {
         gl.disable(gl.SCISSOR_TEST);
+        gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
         gl.clearColor(0, 0, 0, 0);
         gl.clear(gl.COLOR_BUFFER_BIT);
       }
+      gl.viewport(r.x, r.y, r.w, r.h);
       gl.enable(gl.SCISSOR_TEST);
       gl.scissor(r.x, r.y, r.w, r.h);
       gl.enable(gl.BLEND);

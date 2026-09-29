@@ -33,6 +33,7 @@ describe('freshness and clocks', () => {
     expect(nightDepartureGate(150, 3000, -40)).toBe(true);
     expect(nightDepartureGate(150, 100, -40)).toBe(false);
     expect(nightDepartureGate(60, 3000, -40)).toBe(false);
+    expect(nightDepartureGate(1320, 3000, -40)).toBe(false);          // 22:00 is not "after 02:00"
   });
   it('deep-night dimming follows the clock', () => {
     expect(deepNight(30)).toBe(0); expect(deepNight(120)).toBe(1); expect(deepNight(400)).toBe(0);
