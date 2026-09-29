@@ -40,6 +40,7 @@ const DAY0 = Date.UTC(2026, 8, 29) - 8 * 3600e3;
 const cv = document.getElementById('gl') as HTMLCanvasElement, ov = document.getElementById('ov') as HTMLCanvasElement;
 const gl = cv.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: true })!;
 const scene = new WindowScene(gl, ov.getContext('2d')!, clock, null);
+scene.agents = [0.7, 0, 0.8, 0, 0, 0.6, 'dan', 0, 0.5, 0, 0.75, 0];   // sample lights for review only
 const dpr = Math.min(2, devicePixelRatio || 1);
 function fit() { const b = cv.getBoundingClientRect(), w = Math.round(b.width * dpr), h = Math.round(b.height * dpr); if (cv.width !== w || cv.height !== h) { cv.width = ov.width = w; cv.height = ov.height = h; scene.resize(w, h); } }
 new ResizeObserver(fit).observe(document.getElementById('frame')!); fit();

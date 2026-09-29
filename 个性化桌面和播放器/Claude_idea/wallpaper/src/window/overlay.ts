@@ -13,7 +13,7 @@ export interface OverlayState {
   t: number; night: number; flood: number; dim: number; focus: boolean;
   lambda: number; lambdaArg: number; valid: boolean; dark: number; h1: number; h1Visible: boolean;
   develop: boolean; readouts: string[]; rings: Ring[]; roofCol: number[];
-  frog: { blink: number; look: number; moonWatch: number; scarf: boolean }; agents: Array<number | 'dan'>; icons: boolean; clock: string;
+  frog: { blink: number; look: number; moonWatch: number; scarf: boolean }; agents: Array<number | 'dan'> | null; icons: boolean; clock: string;
 }
 
 export function drawOverlay(g: CanvasRenderingContext2D, W: number, H: number, s: OverlayState, hist: Array<[number, number]>) {
@@ -38,7 +38,10 @@ export function drawOverlay(g: CanvasRenderingContext2D, W: number, H: number, s
   frog(g, cx + w * 0.05, cy + h * 0.24, 0.0072 * W, s);
   // ---- agent windows: warm = on duty, 丹 = waiting for you (the only glowing warm saturated colour)
   const y0 = 0.905 * H, wh = 0.024 * H, ww = 0.013 * W;
-  s.agents.forEach((v, i) => {
+  if (!s.agents) {                                   // Hub not connected: all windows dark, a grey hollow ring in the last one
+    for (let i = 0; i < 12; i++) { const x = (0.405 + i * 0.047) * W; g.fillStyle = css(mix(s.roofCol, [0, 0, 0], 0.4)); g.fillRect(x - 1, y0 - 1, ww + 2, wh + 2); }
+    const x = (0.405 + 11 * 0.047) * W + ww / 2; g.strokeStyle = 'rgba(150,160,165,.6)'; g.lineWidth = Math.max(1, W / 1800); g.beginPath(); g.arc(x, y0 + wh / 2, ww * 0.3, 0, Math.PI * 2); g.stroke();
+  } else s.agents.forEach((v, i) => {
     const x = (0.405 + i * 0.047) * W; g.fillStyle = css(mix(s.roofCol, [0, 0, 0], 0.4)); g.fillRect(x - 1, y0 - 1, ww + 2, wh + 2);
     if (v === 'dan') { const b = 0.55 + 0.3 * Math.sin(2 * Math.PI * 0.1 * s.t); g.fillStyle = css(C.dan, b); g.fillRect(x, y0, ww, wh); }
     else if (v) { g.fillStyle = css(C.warm, v * (0.35 + 0.55 * s.night) * (s.focus ? 0.25 : 1)); g.fillRect(x, y0, ww, wh); }

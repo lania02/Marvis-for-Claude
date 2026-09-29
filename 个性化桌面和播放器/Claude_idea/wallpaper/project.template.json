@@ -2,13 +2,42 @@
   "file": "index.html",
   "type": "web",
   "title": "经时不散 · Metastable",
-  "description": "端门锚站双屏壁纸（开发版）",
+  "description": "端门锚站双屏壁纸 · 内屏「窗」可用（外屏、音乐、agent 窗灯开发中）",
   "general": {
     "supportsaudioprocessing": true,
     "properties": {
-      "role": { "order": 0, "text": "角色", "type": "combo", "value": "auto",
-        "options": [{ "label": "自动", "value": "auto" }, { "label": "窗（内屏）", "value": "window" }, { "label": "仪（外屏）", "value": "instrument" }] },
-      "debug": { "order": 1, "text": "调试信息", "type": "bool", "value": false }
+      "role": {
+        "order": 0,
+        "text": "角色",
+        "type": "combo",
+        "value": "auto",
+        "options": [
+          {
+            "label": "自动",
+            "value": "auto"
+          },
+          {
+            "label": "窗（内屏）",
+            "value": "window"
+          },
+          {
+            "label": "仪（外屏）",
+            "value": "instrument"
+          }
+        ]
+      },
+      "debug": {
+        "order": 2,
+        "text": "调试信息",
+        "type": "bool",
+        "value": false
+      },
+      "focus": {
+        "order": 1,
+        "text": "专注「止」：鹤群落檐",
+        "type": "bool",
+        "value": false
+      }
     }
   }
 }

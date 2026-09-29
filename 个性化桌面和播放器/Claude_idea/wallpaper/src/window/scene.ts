@@ -48,6 +48,8 @@ export class WindowScene {
   private clouds: Clouds; private celestial: LayerBlit; private celCanvas = document.createElement('canvas'); private celAt = -1e9; private celKey = '';
   private climb: { t0: number; dur: number } | null = null; private nextClimb = 20; private passing = 0;
   private climbRng = 7;
+  /** Agent lights: null = Hub not connected (the honest default until P7); the review page shows a sample. */
+  agents: Array<number | 'dan'> | null = null;
   paused = false; focus = false; develop = false; icons = false; powerSave = false; musicClarity = 0;
   lastInputMs = 0; sky: Sky; state!: Resolved; w = 1; h = 1;
 
@@ -210,7 +212,7 @@ export class WindowScene {
       t: this.t, night, flood: this.flood, dim: deepNight(minute), focus: this.focus,
       lambda: f.lambda, lambdaArg: f.lambdaArg, valid: f.metricsValid(), dark: this.dark, h1: f.h1, h1Visible: this.develop || f.phase !== 'mill',
       develop: this.develop, readouts, rings: this.rings, roofCol: pal.roof, frog: this.frogState,
-      agents: [0.7, 0, 0.8, 0, 0, 0.6, 'dan', 0, 0.5, 0, 0.75, 0], icons: this.icons,
+      agents: this.agents, icons: this.icons,
       clock: `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(Math.floor(minute % 60)).padStart(2, '0')}`,
     }, this.hist);
   }
