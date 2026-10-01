@@ -1,9 +1,12 @@
 // Night layer and window-glass details, drawn in the 2D overlay behind the instruments.
 // Everything celestial is projected through the window camera from real positions: stars, the Moon,
 // the GEO station chain (the east–west great circle through the zenith, seen from the equator) with
-// Earth's shadow gap in eclipse season, and shower meteors on their peak nights.
-import { Sky, geoShadowed, wrap180 } from '../astro/ephemeris';
-import { BRIGHT_STARS, SHOWERS } from '../astro/stars';
+// Earth's shadow gap in eclipse season, and shower meteors on their peak nights. Stars and stations come from
+// the same catalogue and geometry as the instrument (外屏), so the two screens show one sky.
+import { Sky, wrap180 } from '../astro/ephemeris';
+import { SHOWERS } from '../astro/stars';
+import { catalogAt } from '../astro/catalog';
+import { geoStations } from '../astro/geo';
 import { WindowCamera, CAM } from './camera';
 import { C, css } from './palette';
 import { ROOF } from './roof';
@@ -30,19 +33,20 @@ export function drawCelestial(g: CanvasRenderingContext2D, cam: WindowCamera, sk
   const { W, H, inSky, far, u } = setup(cam); const s = { night, t: 0 };
   g.clearRect(0, 0, W, H);
   if (s.night > 0.05) {
-    // stars (real positions), twinkle kept tiny
-    for (const st of BRIGHT_STARS) {
+    // stars (BSC5, precessed to the date) down to V 4.6; twinkle kept tiny
+    for (const st of catalogAt(sky.n * 86400000 + 946728000000).stars) {
+      if (st.v > 4.6) continue;
       const dir = dirHaDec(wrap180(sky.lst - st.ra), st.dec); if (dir[1] < 0.05) continue;
       const p = far(dir); if (p.w <= 0 || !inSky(p.x, p.y)) continue;
-      const r = Math.max(0.6, 2.3 - 0.45 * st.mag) * u, a = s.night * Math.min(1, 0.45 + 0.35 * (2.5 - st.mag)) * (0.96 + 0.04 * Math.sin(s.t * 2.3 + st.ra));
-      if (st.mag < 1) { const R = r * 4, rg = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, R); rg.addColorStop(0, css(C.moon, 0.25 * a)); rg.addColorStop(1, css(C.moon, 0)); g.fillStyle = rg; g.fillRect(p.x - R, p.y - R, 2 * R, 2 * R); }
+      const r = Math.max(0.6, 2.3 - 0.45 * st.v) * u, a = s.night * Math.min(1, 0.45 + 0.35 * (2.5 - st.v)) * (0.96 + 0.04 * Math.sin(s.t * 2.3 + st.ra));
+      if (st.v < 1) { const R = r * 4, rg = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, R); rg.addColorStop(0, css(C.moon, 0.25 * a)); rg.addColorStop(1, css(C.moon, 0)); g.fillStyle = rg; g.fillRect(p.x - R, p.y - R, 2 * R, 2 * R); }
       g.fillStyle = css(C.moon, a); g.beginPath(); g.arc(p.x, p.y, r, 0, Math.PI * 2); g.fill();
     }
-    // GEO station chain along the celestial equator; stations in Earth's shadow go dark
-    for (let ha = -84; ha <= 84; ha += 2) {
-      const dir = dirHaDec(ha, 0), p = far(dir); if (p.w <= 0 || !inSky(p.x, p.y)) continue;
-      const lit = !geoShadowed(ha, sky), big = ha % 30 === 0;
-      g.fillStyle = css(C.moon, lit ? (big ? 0.75 : 0.5) * s.night : 0.06 * s.night);
+    // GEO station chain along the celestial equator (one station per 3° of longitude, topocentric); eclipsed ones go dark
+    for (const st of geoStations(sky)) {
+      const dir = dirHaDec(st.ha, 0), p = far(dir); if (p.w <= 0 || !inSky(p.x, p.y)) continue;
+      const big = st.dlon % 30 === 0;
+      g.fillStyle = css(C.moon, (0.06 + ((big ? 0.75 : 0.5) - 0.06) * st.lit) * s.night);
       g.beginPath(); g.arc(p.x, p.y, (big ? 1.3 : 0.8) * u, 0, Math.PI * 2); g.fill();
     }
   }

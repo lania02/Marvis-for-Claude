@@ -2,7 +2,7 @@
   "file": "index.html",
   "type": "web",
   "title": "经时不散 · Metastable",
-  "description": "端门锚站双屏壁纸 · 内屏「窗」可用（外屏、音乐、agent 窗灯开发中）",
+  "description": "端门锚站双屏壁纸 · 内屏「窗」与外屏「仪」可用（音乐、agent 窗灯开发中）",
   "general": {
     "supportsaudioprocessing": true,
     "properties": {

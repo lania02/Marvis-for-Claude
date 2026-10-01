@@ -1,5 +1,6 @@
-// Low-precision sun/moon ephemeris for the anchor station (0°, 104°E).
-// Sun: Meeus low-precision (~0.01°). Moon: principal terms only (~1°), refined in P5.
+// Sun/moon ephemeris for the anchor station (0°, 104°E).
+// Sun: Astronomical Almanac low-precision formula (~0.01°). Moon: Meeus ch. 47 (~0.003°), topocentric (moon.ts).
+import { moonGeocentric, topocentric, moonPhase } from './moon';
 export const STATION = { lat: 0, lon: 104 } as const;
 const J2000 = 2451545.0;
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
@@ -22,14 +23,12 @@ export function sunEq(n: number): Equatorial {
   };
 }
 
-export function moonEq(n: number): Equatorial & { bet: number } {
-  const L = 218.316 + 13.176396 * n;
-  const M = (134.963 + 13.064993 * n) * D2R;
-  const F = (93.272 + 13.22935 * n) * D2R;
-  const lam = (L + 6.289 * Math.sin(M)) * D2R, bet = 5.128 * Math.sin(F) * D2R, eps = 23.439 * D2R;
-  const ra = Math.atan2(Math.sin(lam) * Math.cos(eps) - Math.tan(bet) * Math.sin(eps), Math.cos(lam));
-  const dec = Math.asin(Math.sin(bet) * Math.cos(eps) + Math.cos(bet) * Math.sin(eps) * Math.sin(lam));
-  return { ra: mod(ra * R2D, 360), dec: dec * R2D, lam: mod(lam * R2D, 360), bet: bet * R2D };
+export interface Equatorial2 extends Equatorial { bet: number; dist: number }
+
+/** Sun–Earth distance in km (same low-precision theory as sunEq). */
+export function sunDistKm(n: number): number {
+  const g = (357.528 + 0.9856003 * n) * D2R;
+  return (1.00014 - 0.01671 * Math.cos(g) - 0.00014 * Math.cos(2 * g)) * 149597870.7;
 }
 
 /** Local sidereal time in degrees. */
@@ -43,20 +42,25 @@ export function altitude(dec: number, ha: number, lat = STATION.lat): number {
 
 export interface Sky {
   n: number; lst: number;
-  sun: Equatorial; moon: Equatorial & { bet: number };
+  sun: Equatorial;
+  /** Topocentric RA/Dec as seen from the station; lam/bet geocentric ecliptic; dist in km. */
+  moon: Equatorial2;
   sunHA: number; moonHA: number; sunAlt: number; moonAlt: number;
-  illum: number; waxing: boolean;
+  /** Illuminated fraction 0–1; position angle of the bright limb (deg from north through east). */
+  illum: number; waxing: boolean; moonLimbPA: number;
 }
 
 export function skyAt(msUtc: number): Sky {
   const n = daysSinceJ2000(msUtc);
-  const sun = sunEq(n), moon = moonEq(n), lst = lstDeg(n);
+  const sun = sunEq(n), lst = lstDeg(n);
+  const g = moonGeocentric(n + 2451545.0), tp = topocentric(g.ra, g.dec, g.dist, lst);
+  const moon: Equatorial2 = { ra: tp.ra, dec: tp.dec, lam: g.lam, bet: g.bet, dist: g.dist };
   const sunHA = wrap180(lst - sun.ra), moonHA = wrap180(lst - moon.ra);
-  const el = Math.acos(Math.cos(moon.bet * D2R) * Math.cos((moon.lam - sun.lam) * D2R));
+  const ph = moonPhase(g, { ra: sun.ra, dec: sun.dec, distKm: sunDistKm(n) });
   return {
     n, lst, sun, moon, sunHA, moonHA,
     sunAlt: altitude(sun.dec, sunHA), moonAlt: altitude(moon.dec, moonHA),
-    illum: (1 - Math.cos(el)) / 2, waxing: mod(moon.lam - sun.lam, 360) < 180,
+    illum: ph.k, waxing: mod(g.lam - sun.lam, 360) < 180, moonLimbPA: ph.chi,
   };
 }
 
