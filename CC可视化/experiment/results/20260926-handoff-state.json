@@ -1,0 +1,88 @@
+{
+  "at": "2026-09-26T03:49:25.751Z",
+  "root": "C:\\Users\\User\\AppData\\Local\\Temp\\hub-handoff-demo-8kHtnk",
+  "nativeExecutionAllowed": false,
+  "callsMade": 0,
+  "evidenceClass": "synthetic-contract-only",
+  "cases": [
+    {
+      "name": "happy-path",
+      "project": "C:\\Users\\User\\AppData\\Local\\Temp\\hub-handoff-demo-8kHtnk\\happy-path",
+      "stages": [
+        "requested",
+        "draining",
+        "snapshotting",
+        "review_required",
+        "preflighting",
+        "bootstrapping",
+        "verifying",
+        "ready_to_activate",
+        "active"
+      ],
+      "rejectedCode": null,
+      "status": {
+        "id": "4c0ab945-2835-4570-80c1-e22f6bd50f45",
+        "stage": "active",
+        "revision": 9,
+        "workspaceId": "f5d81a09-82fd-45c4-bcfd-f04c6e1d5282",
+        "reserved": false,
+        "activationStatus": "already_active_simulation",
+        "reasons": [],
+        "pendingApprovals": [],
+        "unresolvedOperations": [],
+        "nativeExecutionAllowed": false,
+        "evidenceClass": "synthetic-contract-only"
+      },
+      "lease": {
+        "workspaceId": "f5d81a09-82fd-45c4-bcfd-f04c6e1d5282",
+        "runId": "9aa7e4a8-45dc-407e-b164-a7ab763be9c5",
+        "epoch": 2,
+        "active": true,
+        "authority": "simulation-only",
+        "taskRevision": 1,
+        "policyRevision": 1
+      }
+    },
+    {
+      "name": "unknown-operation",
+      "project": "C:\\Users\\User\\AppData\\Local\\Temp\\hub-handoff-demo-8kHtnk\\unknown-operation",
+      "stages": [
+        "requested",
+        "draining",
+        "snapshotting",
+        "review_required",
+        "preflighting",
+        "bootstrapping",
+        "verifying",
+        "ready_to_activate"
+      ],
+      "rejectedCode": "HANDOFF_BLOCKED",
+      "status": {
+        "id": "df238828-aa0b-4bfc-b58d-c3ac3e856793",
+        "stage": "ready_to_activate",
+        "revision": 8,
+        "workspaceId": "bb538279-60f7-4cfc-bb90-4cf2a1bb37ce",
+        "reserved": true,
+        "activationStatus": "blocked",
+        "reasons": [
+          "unresolved_side_effects"
+        ],
+        "pendingApprovals": [],
+        "unresolvedOperations": [
+          "185770fa-5f4e-44fe-a167-22a390d8a863"
+        ],
+        "nativeExecutionAllowed": false,
+        "evidenceClass": "synthetic-contract-only"
+      },
+      "lease": {
+        "workspaceId": "bb538279-60f7-4cfc-bb90-4cf2a1bb37ce",
+        "runId": "4745bb14-f4db-4e7c-9e17-504811e9c316",
+        "epoch": 1,
+        "active": true,
+        "authority": "simulation-only",
+        "taskRevision": 1,
+        "policyRevision": 1
+      }
+    }
+  ]
+}

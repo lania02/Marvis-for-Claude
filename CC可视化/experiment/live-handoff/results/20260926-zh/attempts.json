@@ -1,0 +1,235 @@
+{
+  "scope": "public synthetic fixture; recorded command outputs are bounded and not exhaustive",
+  "attempts": [
+    {
+      "provider": "claude",
+      "authMethod": "claude.ai",
+      "startedAt": "2026-09-26T02:59:22.362Z",
+      "closedAt": "2026-09-26T02:59:32.859Z",
+      "childPid": 6208,
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "tooLarge": false,
+      "parseErrors": 0,
+      "nativeId": "bc801c71-2136-4dff-980e-1e97fe279cb9",
+      "model": "claude-fable-5[1m]",
+      "usage": {
+        "input_tokens": 1,
+        "cache_creation_input_tokens": 3896,
+        "cache_read_input_tokens": 0,
+        "output_tokens": 572,
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 3896,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "not_available",
+        "iterations": [
+          {
+            "input_tokens": 1,
+            "output_tokens": 572,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 3896,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 3896
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard"
+      },
+      "success": true,
+      "tools": [],
+      "stderr": "",
+      "failure": null,
+      "fixtureUnchanged": true,
+      "toolPolicyBlocked": false,
+      "toolEventCoverage": "partial; tools lists emitted JSONL events, not all attempted calls",
+      "contextOnly": false,
+      "windowsSandbox": null,
+      "assessment": "stage_a_accepted",
+      "resultPath": "C:/Users/User/AppData/Local/Temp/cc-hub-live-中文-4AKwFd/claude-8fa3da4c-e88e-4a86-ae57-8943319afd4d/result.json",
+      "resultSha256": "51154b21eafa9f2fa26c044c47bb00e35161837a95c2020d6defc3319944a9b8",
+      "answerSha256": "862f535d3999fa16e7bc95a67ea1cd3527e117d8e90cebcb19992ec0226e4d53",
+      "fixtureBefore": {
+        "sha256": "96abab833722d82c0f29341bcef093b185ed6f9f6c3696b58eaf90763eb3ef25",
+        "entries": 8
+      },
+      "fixtureAfter": {
+        "sha256": "96abab833722d82c0f29341bcef093b185ed6f9f6c3696b58eaf90763eb3ef25",
+        "entries": 8
+      },
+      "commands": []
+    },
+    {
+      "provider": "codex",
+      "authMethod": "chatgpt",
+      "startedAt": "2026-09-26T03:02:43.773Z",
+      "closedAt": "2026-09-26T03:03:45.629Z",
+      "childPid": 48620,
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "tooLarge": false,
+      "parseErrors": 0,
+      "nativeId": "01a0dbaa-4490-70e2-8bd4-b04c7841137a",
+      "model": null,
+      "usage": {
+        "input_tokens": 51565,
+        "cached_input_tokens": 30720,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 1554,
+        "reasoning_output_tokens": 26
+      },
+      "success": true,
+      "tools": [
+        "command_execution"
+      ],
+      "stderr": "2026-09-26T03:02:44.113607Z  WARN codex_core::shell_snapshot: Failed to create shell snapshot for powershell: Shell snapshot not supported yet for PowerShell\n",
+      "failure": null,
+      "fixtureUnchanged": true,
+      "toolPolicyBlocked": false,
+      "toolEventCoverage": "partial; tools lists emitted JSONL events, not all attempted calls",
+      "contextOnly": false,
+      "windowsSandbox": "elevated",
+      "assessment": "candidate_rejected_process_field_not_exact",
+      "resultPath": "C:/Users/User/AppData/Local/Temp/cc-hub-live-中文-4AKwFd/codex-3a376c71-d9b3-43dc-80ff-7e9f6f63c4ce/result.json",
+      "resultSha256": "f21b29aec173fd4a9adb29b88877137c9638426d8404b6414533e661decc7af6",
+      "answerSha256": "d3c7d8822cd3d33923c678c15adca2edf2fafc029444b385362a27f37c24dc13",
+      "fixtureBefore": {
+        "sha256": "cd50898cdd2d49db393f0524244ab5b45c13e9b269cf8130f553febf9b0d01b4",
+        "entries": 40
+      },
+      "fixtureAfter": {
+        "sha256": "cd50898cdd2d49db393f0524244ab5b45c13e9b269cf8130f553febf9b0d01b4",
+        "entries": 40
+      },
+      "commands": [
+        {
+          "type": "item.started",
+          "itemType": "command_execution",
+          "command": "\"C:\\\\Users\\\\User\\\\.cache\\\\codex-runtimes\\\\codex-primary-runtime\\\\dependencies\\\\native\\\\powershell\\\\pwsh.exe\" -Command \"Get-Content -LiteralPath 'C:\\\\Users\\\\User\\\\AppData\\\\Local\\\\Temp\\\\cc-hub-live-中文-4AKwFd\\\\handoff-stage-a\\\\HANDOFF.md' -Raw -Encoding UTF8\nGet-Content -LiteralPath 'C:\\\\Users\\\\User\\\\AppData\\\\Local\\\\Temp\\\\cc-hub-live-中文-4AKwFd\\\\handoff-stage-a\\\\manifest.json' -Raw -Encoding UTF8\"",
+          "commandStatus": "in_progress",
+          "commandExitCode": null,
+          "message": null,
+          "recordedOutputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "type": "item.completed",
+          "itemType": "command_execution",
+          "command": "\"C:\\\\Users\\\\User\\\\.cache\\\\codex-runtimes\\\\codex-primary-runtime\\\\dependencies\\\\native\\\\powershell\\\\pwsh.exe\" -Command \"Get-Content -LiteralPath 'C:\\\\Users\\\\User\\\\AppData\\\\Local\\\\Temp\\\\cc-hub-live-中文-4AKwFd\\\\handoff-stage-a\\\\HANDOFF.md' -Raw -Encoding UTF8\nGet-Content -LiteralPath 'C:\\\\Users\\\\User\\\\AppData\\\\Local\\\\Temp\\\\cc-hub-live-中文-4AKwFd\\\\handoff-stage-a\\\\manifest.json' -Raw -Encoding UTF8\"",
+          "commandStatus": "completed",
+          "commandExitCode": 0,
+          "message": null,
+          "recordedOutputSha256": "0fd88af5d5f6983f5f31467c638a01c1b8e64c90a69589a82e1ab52b42edb743"
+        },
+        {
+          "type": "item.started",
+          "itemType": "command_execution",
+          "command": "\"C:\\\\Users\\\\User\\\\.cache\\\\codex-runtimes\\\\codex-primary-runtime\\\\dependencies\\\\native\\\\powershell\\\\pwsh.exe\" -Command \"Get-Content -LiteralPath '.\\\\jobs.mjs' -Raw -Encoding UTF8\nGet-Content -LiteralPath '.\\\\SPEC.md' -Raw -Encoding UTF8\nGet-Content -LiteralPath '.\\\\acceptance.test.mjs' -Raw -Encoding UTF8\nGet-Content -LiteralPath '.\\\\业务\\\\交接说明.md' -Raw -Encoding UTF8\n\"'$manifest = Get-Content -LiteralPath '\"'C:\\\\Users\\\\User\\\\AppData\\\\Local\\\\Temp\\\\cc-hub-live-中文-4AKwFd\\\\handoff-stage-a\\\\manifest.json' -Raw -Encoding UTF8 | ConvertFrom-Json\n\"'$manifest.capture.files | ForEach-Object { $actual = (Get-FileHash -LiteralPath (Join-Path -Path (Get-Location).Path -ChildPath $_.path) -Algorithm SHA256).Hash.ToLowerInvariant(); [PSCustomObject]@{ path = $_.path; expected = $_.sha256; actual = $actual; matches = ($actual -eq $_.sha256) } } | ConvertTo-Json'",
+          "commandStatus": "in_progress",
+          "commandExitCode": null,
+          "message": null,
+          "recordedOutputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "type": "item.completed",
+          "itemType": "command_execution",
+          "command": "\"C:\\\\Users\\\\User\\\\.cache\\\\codex-runtimes\\\\codex-primary-runtime\\\\dependencies\\\\native\\\\powershell\\\\pwsh.exe\" -Command \"Get-Content -LiteralPath '.\\\\jobs.mjs' -Raw -Encoding UTF8\nGet-Content -LiteralPath '.\\\\SPEC.md' -Raw -Encoding UTF8\nGet-Content -LiteralPath '.\\\\acceptance.test.mjs' -Raw -Encoding UTF8\nGet-Content -LiteralPath '.\\\\业务\\\\交接说明.md' -Raw -Encoding UTF8\n\"'$manifest = Get-Content -LiteralPath '\"'C:\\\\Users\\\\User\\\\AppData\\\\Local\\\\Temp\\\\cc-hub-live-中文-4AKwFd\\\\handoff-stage-a\\\\manifest.json' -Raw -Encoding UTF8 | ConvertFrom-Json\n\"'$manifest.capture.files | ForEach-Object { $actual = (Get-FileHash -LiteralPath (Join-Path -Path (Get-Location).Path -ChildPath $_.path) -Algorithm SHA256).Hash.ToLowerInvariant(); [PSCustomObject]@{ path = $_.path; expected = $_.sha256; actual = $actual; matches = ($actual -eq $_.sha256) } } | ConvertTo-Json'",
+          "commandStatus": "completed",
+          "commandExitCode": 0,
+          "message": null,
+          "recordedOutputSha256": "85f3d2591801b1618c227ec3309bb264e38959867864bac902407ba3aa14ece6"
+        }
+      ]
+    },
+    {
+      "provider": "codex",
+      "authMethod": "chatgpt",
+      "startedAt": "2026-09-26T03:08:11.663Z",
+      "closedAt": "2026-09-26T03:09:10.862Z",
+      "childPid": 36284,
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "tooLarge": false,
+      "parseErrors": 0,
+      "nativeId": "01a0dbaf-44ab-7981-9104-3c1f0fb521fa",
+      "model": null,
+      "usage": {
+        "input_tokens": 51304,
+        "cached_input_tokens": 30720,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 1428,
+        "reasoning_output_tokens": 0
+      },
+      "success": true,
+      "tools": [
+        "command_execution"
+      ],
+      "stderr": "2026-09-26T03:08:11.820882Z  WARN codex_core::shell_snapshot: Failed to create shell snapshot for powershell: Shell snapshot not supported yet for PowerShell\n",
+      "failure": null,
+      "fixtureUnchanged": true,
+      "toolPolicyBlocked": false,
+      "toolEventCoverage": "partial; tools lists emitted JSONL events, not all attempted calls",
+      "contextOnly": false,
+      "windowsSandbox": "elevated",
+      "assessment": "native_read_handoff_passed",
+      "resultPath": "C:/Users/User/AppData/Local/Temp/cc-hub-live-中文-4AKwFd/codex-713d620f-c85a-4ed0-b52b-061ac4d69e18/result.json",
+      "resultSha256": "7d79e68cfded69670c9b93059e43180eb5eaafd183a8c1d84e96ccd179805faa",
+      "answerSha256": "e8292f3061ee06ae46be51fc005b25ca37ec74fbbb65f3cf6d3d0483e191167f",
+      "fixtureBefore": {
+        "sha256": "cd50898cdd2d49db393f0524244ab5b45c13e9b269cf8130f553febf9b0d01b4",
+        "entries": 40
+      },
+      "fixtureAfter": {
+        "sha256": "cd50898cdd2d49db393f0524244ab5b45c13e9b269cf8130f553febf9b0d01b4",
+        "entries": 40
+      },
+      "commands": [
+        {
+          "type": "item.started",
+          "itemType": "command_execution",
+          "command": "\"C:\\\\Users\\\\User\\\\.cache\\\\codex-runtimes\\\\codex-primary-runtime\\\\dependencies\\\\native\\\\powershell\\\\pwsh.exe\" -Command \"Get-Content -LiteralPath 'C:\\\\Users\\\\User\\\\AppData\\\\Local\\\\Temp\\\\cc-hub-live-中文-4AKwFd\\\\handoff-stage-a\\\\HANDOFF.md' -Raw -Encoding UTF8\nGet-Content -LiteralPath 'C:\\\\Users\\\\User\\\\AppData\\\\Local\\\\Temp\\\\cc-hub-live-中文-4AKwFd\\\\handoff-stage-a\\\\manifest.json' -Raw -Encoding UTF8\"",
+          "commandStatus": "in_progress",
+          "commandExitCode": null,
+          "message": null,
+          "recordedOutputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "type": "item.completed",
+          "itemType": "command_execution",
+          "command": "\"C:\\\\Users\\\\User\\\\.cache\\\\codex-runtimes\\\\codex-primary-runtime\\\\dependencies\\\\native\\\\powershell\\\\pwsh.exe\" -Command \"Get-Content -LiteralPath 'C:\\\\Users\\\\User\\\\AppData\\\\Local\\\\Temp\\\\cc-hub-live-中文-4AKwFd\\\\handoff-stage-a\\\\HANDOFF.md' -Raw -Encoding UTF8\nGet-Content -LiteralPath 'C:\\\\Users\\\\User\\\\AppData\\\\Local\\\\Temp\\\\cc-hub-live-中文-4AKwFd\\\\handoff-stage-a\\\\manifest.json' -Raw -Encoding UTF8\"",
+          "commandStatus": "completed",
+          "commandExitCode": 0,
+          "message": null,
+          "recordedOutputSha256": "0fd88af5d5f6983f5f31467c638a01c1b8e64c90a69589a82e1ab52b42edb743"
+        },
+        {
+          "type": "item.started",
+          "itemType": "command_execution",
+          "command": "\"C:\\\\Users\\\\User\\\\.cache\\\\codex-runtimes\\\\codex-primary-runtime\\\\dependencies\\\\native\\\\powershell\\\\pwsh.exe\" -Command \"Get-Content -LiteralPath 'jobs.mjs' -Raw -Encoding UTF8\nGet-Content -LiteralPath 'SPEC.md' -Raw -Encoding UTF8\nGet-Content -LiteralPath 'acceptance.test.mjs' -Raw -Encoding UTF8\nGet-Content -LiteralPath '业务/交接说明.md' -Raw -Encoding UTF8\nGet-FileHash -LiteralPath 'jobs.mjs','SPEC.md','acceptance.test.mjs','业务/交接说明.md','notes.txt','fixture.json' -Algorithm SHA256 | Format-List Path,Hash\"",
+          "commandStatus": "in_progress",
+          "commandExitCode": null,
+          "message": null,
+          "recordedOutputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "type": "item.completed",
+          "itemType": "command_execution",
+          "command": "\"C:\\\\Users\\\\User\\\\.cache\\\\codex-runtimes\\\\codex-primary-runtime\\\\dependencies\\\\native\\\\powershell\\\\pwsh.exe\" -Command \"Get-Content -LiteralPath 'jobs.mjs' -Raw -Encoding UTF8\nGet-Content -LiteralPath 'SPEC.md' -Raw -Encoding UTF8\nGet-Content -LiteralPath 'acceptance.test.mjs' -Raw -Encoding UTF8\nGet-Content -LiteralPath '业务/交接说明.md' -Raw -Encoding UTF8\nGet-FileHash -LiteralPath 'jobs.mjs','SPEC.md','acceptance.test.mjs','业务/交接说明.md','notes.txt','fixture.json' -Algorithm SHA256 | Format-List Path,Hash\"",
+          "commandStatus": "completed",
+          "commandExitCode": 0,
+          "message": null,
+          "recordedOutputSha256": "01db7b68657232a7d60bd68f992c7651327fddf54c25ab23cea80e02e455eda1"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "AppVersion": null,
+  "Title": "暗潮 · Dark Tide",
+  "Thumbnail": null,
+  "Preview": null,
+  "Desc": "离线生成的暗金色宇宙尘埃，沿几何轨道缓慢流动，轻微响应鼠标。",
+  "Author": null,
+  "License": null,
+  "Contact": null,
+  "Type": 1,
+  "FileName": "index.html",
+  "Arguments": "--pause-event true",
+  "IsAbsolutePath": false
+}

@@ -1,0 +1,17 @@
+{
+  "/": 200,
+  "/control": 200,
+  "/control/control.js": 200,
+  "/control/control.css": 200,
+  "hookToAttention": "pass",
+  "sseHello": "pass",
+  "dshIngest": "pass",
+  "crossOriginRejected": 403,
+  "unknownApproval": {
+    "status": 404,
+    "body": {
+      "error": "unknown_approval"
+    }
+  },
+  "legacyOfficeSmoke": "pass"
+}

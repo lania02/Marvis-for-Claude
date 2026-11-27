@@ -1,0 +1,39 @@
+
+> dark-tide-desktop@1.0.0 test
+> node --test tests/*.test.js
+
+✔ settings preserve explicit zero values and reject malformed persistence (2.7271ms)
+✔ default response stays subtle and bounded even with extreme pointer input (12.1717ms)
+✔ soft dead zone keeps small center movements still (1.3867ms)
+✔ at least 1.2 seconds are needed to reach most of a new target (0.4841ms)
+✔ 30, 60, and 144 Hz agree through holding, idle fade, and leaving (7.0776ms)
+✔ a stationary pointer slowly fades after six seconds rather than staying extreme (4.129ms)
+✔ zero response immediately mutes existing motion and stays muted (0.411ms)
+✔ leave eases home; reset is immediate and preserves the chosen response (0.7292ms)
+✔ invalid input and a hidden-tab time gap never create nonfinite values or jumps (0.3322ms)
+✔ scene generation is reproducible and a different seed changes the geometry (15.0308ms)
+✔ every quality preset produces complete finite geometry with valid point sizes (132.9335ms)
+✔ real scheduler preserves 24/30/40 FPS cadence across 60 and 144 Hz displays (39.2039ms)
+✔ periodic diagnostics retain increasing cumulative frame counts (2.4772ms)
+✔ pauses stop rendering and a long gap cannot advance the simulation abruptly (1.0717ms)
+▶ local server handles Unicode, query strings, methods, and traversal safely
+  ✔ only listens on IPv4 loopback (0.7047ms)
+  ✔ serves home, encoded Unicode names, and query strings (28.4225ms)
+  ✔ HEAD preserves GET length without a body, including errors and health (6.2006ms)
+  ✔ health identifies the exact canonical project (3.5225ms)
+  ✔ rejects unsupported methods (1.9886ms)
+  ✔ blocks raw and encoded traversal, malformed encoding, backslashes, and Windows drive syntax (8.0176ms)
+  ✔ blocks a symlink or Windows junction that leads outside the project (2.2035ms)
+✔ local server handles Unicode, query strings, methods, and traversal safely (92.4377ms)
+✔ port configuration is explicit and rejects invalid input (1.0206ms)
+✔ CLI fails clearly on an occupied port and leaves the existing server intact (129.821ms)
+✔ Windows launcher reuses only the verified project and rejects an unrelated service (2019.0527ms)
+✔ Windows launcher starts its own hidden server from a Unicode path with spaces (2643.44ms)
+ℹ tests 26
+ℹ suites 0
+ℹ pass 26
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5094.813

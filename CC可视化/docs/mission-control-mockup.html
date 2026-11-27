@@ -1,0 +1,1218 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Agent Mission Control · 概念稿</title>
+<style>
+  :root {
+    --bg: #070b10;
+    --bg-2: #0a1017;
+    --panel: #0e1620;
+    --panel-2: #111c27;
+    --panel-3: #152230;
+    --line: #1c2a37;
+    --line-2: #283b4d;
+    --text: #e8eff7;
+    --muted: #8c9cae;
+    --dim: #5d7082;
+    --blue: #4cc2ff;
+    --amber: #f5a524;
+    --red: #ff6262;
+    --green: #39d98a;
+    --claude: #e07b39;
+    --codex: #19c37d;
+    --dsh: #5b8cff;
+    --gemini: #a78bfa;
+    --radius: 14px;
+    --mono: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background:
+      radial-gradient(900px 500px at 18% -10%, rgba(76, 194, 255, .13), transparent 60%),
+      radial-gradient(700px 420px at 92% 8%, rgba(167, 139, 250, .10), transparent 62%),
+      radial-gradient(600px 500px at 60% 110%, rgba(57, 217, 138, .06), transparent 60%),
+      var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 13px;
+    line-height: 1.45;
+    overflow: hidden;
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,.018) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,.018) 1px, transparent 1px);
+    background-size: 44px 44px;
+    pointer-events: none;
+    mask-image: radial-gradient(ellipse at 50% 30%, #000 30%, transparent 85%);
+  }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .mono { font-family: var(--mono); }
+  .muted { color: var(--muted); }
+  .dim { color: var(--dim); }
+
+  .app {
+    position: relative;
+    height: 100vh;
+    display: grid;
+    grid-template-rows: 58px minmax(0, 1fr) 30px;
+  }
+
+  /* ---------- top bar ---------- */
+  .topbar {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 0 18px;
+    border-bottom: 1px solid var(--line);
+    background: linear-gradient(180deg, rgba(14,22,32,.96), rgba(10,16,23,.86));
+    backdrop-filter: blur(12px);
+    z-index: 5;
+  }
+  .brand { display: flex; align-items: center; gap: 11px; min-width: 238px; }
+  .brand-mark {
+    width: 30px; height: 30px; border-radius: 9px;
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 3px; padding: 6px;
+    background: linear-gradient(145deg, #172838, #0d1721);
+    border: 1px solid var(--line-2);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 0 24px rgba(76,194,255,.12);
+  }
+  .brand-mark i { border-radius: 2px; background: var(--blue); opacity: .9; }
+  .brand-mark i:nth-child(2) { background: var(--claude); }
+  .brand-mark i:nth-child(3) { background: var(--codex); }
+  .brand-mark i:nth-child(4) { background: var(--gemini); opacity: .65; }
+  .brand h1 {
+    margin: 0; font-size: 13px; letter-spacing: .14em; font-weight: 700;
+    text-transform: uppercase;
+  }
+  .brand .sub { font-size: 10.5px; color: var(--dim); letter-spacing: .04em; margin-top: 1px; }
+
+  .global-stats { display: flex; align-items: center; gap: 6px; }
+  .stat-pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    height: 30px; padding: 0 11px; border-radius: 999px;
+    border: 1px solid var(--line); background: rgba(14,22,32,.7);
+    color: var(--muted); font-size: 11.5px; white-space: nowrap;
+  }
+  .stat-pill b { color: var(--text); font-size: 13px; font-weight: 650; }
+  .stat-pill .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); }
+  .stat-pill.working .dot { background: var(--blue); box-shadow: 0 0 0 4px rgba(76,194,255,.12); }
+  .stat-pill.waiting { border-color: rgba(245,165,36,.32); background: rgba(245,165,36,.08); color: #e8c07d; }
+  .stat-pill.waiting .dot { background: var(--amber); box-shadow: 0 0 0 4px rgba(245,165,36,.12); }
+  .stat-pill.offline .dot { background: #526273; }
+
+  .top-spacer { flex: 1; }
+
+  .view-tabs { display: flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: rgba(7,11,16,.55); }
+  .view-tabs button {
+    border: 0; background: transparent; color: var(--dim);
+    padding: 5px 10px; border-radius: 7px; font-size: 11.5px; letter-spacing: .02em;
+  }
+  .view-tabs button.active { color: var(--text); background: var(--panel-3); box-shadow: inset 0 1px 0 rgba(255,255,255,.05); }
+  .view-tabs button:hover:not(.active) { color: var(--muted); }
+
+  .icon-btn {
+    width: 30px; height: 30px; display: inline-grid; place-items: center;
+    border-radius: 9px; border: 1px solid var(--line); background: rgba(14,22,32,.7);
+    color: var(--muted);
+  }
+  .icon-btn:hover { border-color: var(--line-2); color: var(--text); }
+  .kbd-hint {
+    display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 9px;
+    border: 1px solid var(--line); border-radius: 9px; background: rgba(14,22,32,.7);
+    color: var(--dim); font-size: 11px;
+  }
+  .kbd-hint kbd { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+  .pause-btn {
+    height: 30px; padding: 0 12px; border-radius: 9px;
+    border: 1px solid rgba(255,98,98,.28); background: rgba(255,98,98,.08);
+    color: #ffb3b3; font-size: 11.5px; font-weight: 600;
+  }
+  .pause-btn:hover { background: rgba(255,98,98,.14); }
+
+  /* ---------- body ---------- */
+  .body {
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 262px minmax(0, 1fr) 344px;
+  }
+
+  /* ---------- left rail ---------- */
+  .rail {
+    min-height: 0;
+    display: flex; flex-direction: column;
+    border-right: 1px solid var(--line);
+    background: linear-gradient(180deg, rgba(12,19,27,.72), rgba(8,13,19,.5));
+  }
+  .rail-scroll { flex: 1; overflow: auto; padding: 14px 10px 8px; }
+  .rail-scroll::-webkit-scrollbar, .main::-webkit-scrollbar, .drawer-scroll::-webkit-scrollbar { width: 8px; }
+  .rail-scroll::-webkit-scrollbar-thumb, .main::-webkit-scrollbar-thumb, .drawer-scroll::-webkit-scrollbar-thumb {
+    background: #1b2a38; border-radius: 8px;
+  }
+  .rail-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 8px 9px; color: var(--dim); font-size: 10px;
+    letter-spacing: .14em; text-transform: uppercase;
+  }
+  .rail-head button { border: 0; background: none; color: var(--dim); font-size: 14px; line-height: 1; padding: 2px 4px; }
+  .rail-head button:hover { color: var(--text); }
+
+  .workspace { margin-bottom: 16px; }
+  .ws-head {
+    display: flex; align-items: center; gap: 7px; padding: 5px 8px;
+    color: var(--muted); font-size: 11px; font-weight: 600;
+  }
+  .ws-head .chev { color: var(--dim); font-size: 9px; width: 9px; }
+  .ws-head .count { margin-left: auto; color: var(--dim); font-weight: 400; font-family: var(--mono); font-size: 10px; }
+
+  .session {
+    width: 100%; display: grid; grid-template-columns: 16px 1fr auto; gap: 7px;
+    align-items: center; padding: 8px 8px 8px 10px; margin: 1px 0;
+    border: 1px solid transparent; border-radius: 10px;
+    background: transparent; text-align: left;
+  }
+  .session:hover { background: rgba(255,255,255,.025); }
+  .session.active {
+    background: linear-gradient(90deg, rgba(76,194,255,.10), rgba(76,194,255,.035));
+    border-color: rgba(76,194,255,.24);
+  }
+  .session .s-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); margin-left: 3px; }
+  .session[data-state="working"] .s-dot { background: var(--blue); box-shadow: 0 0 0 3px rgba(76,194,255,.12); }
+  .session[data-state="waiting"] .s-dot { background: var(--amber); box-shadow: 0 0 0 3px rgba(245,165,36,.12); }
+  .session[data-state="idle"] .s-dot { background: #4b6072; }
+  .session[data-state="offline"] .s-dot { background: #364554; }
+  .s-main { min-width: 0; }
+  .s-title { display: block; font-size: 11.5px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .s-meta { display: flex; align-items: center; gap: 5px; margin-top: 2px; color: var(--dim); font-size: 10px; }
+  .s-meta .p { font-family: var(--mono); font-size: 9px; letter-spacing: .03em; }
+  .p-claude { color: var(--claude); }
+  .p-codex { color: var(--codex); }
+  .p-dsh { color: var(--dsh); }
+  .p-gemini { color: var(--gemini); }
+  .s-badge {
+    font-size: 9px; font-weight: 700; padding: 1px 5px; border-radius: 999px;
+    background: rgba(245,165,36,.16); color: var(--amber); border: 1px solid rgba(245,165,36,.25);
+  }
+  .s-time { color: var(--dim); font-family: var(--mono); font-size: 9.5px; }
+
+  .rail-foot { border-top: 1px solid var(--line); padding: 11px 12px 12px; }
+  .rail-foot-title { color: var(--dim); font-size: 10px; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 8px; }
+  .adapter { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; padding: 5px 0; }
+  .adapter-name { display: flex; align-items: center; gap: 7px; font-size: 11px; color: var(--muted); }
+  .adapter-name .a-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
+  .adapter-name .a-dot.warn { background: var(--amber); }
+  .adapter-name .a-dot.off { background: #3d4c5c; }
+  .adapter-lat { font-family: var(--mono); font-size: 9.5px; color: var(--dim); }
+  .adapter-detail { grid-column: 1 / -1; color: #4f6173; font-size: 9.5px; padding-left: 13px; }
+
+  /* ---------- main ---------- */
+  .main { min-height: 0; overflow: auto; padding: 16px 18px 20px; }
+  .section-head {
+    display: flex; align-items: baseline; gap: 9px; margin: 1px 0 9px;
+  }
+  .section-head h2 {
+    margin: 0; font-size: 12px; letter-spacing: .12em; text-transform: uppercase;
+    color: var(--muted); font-weight: 700;
+  }
+  .section-head .count {
+    font-family: var(--mono); font-size: 10px; color: var(--amber);
+    background: rgba(245,165,36,.1); border: 1px solid rgba(245,165,36,.22);
+    border-radius: 999px; padding: 1px 7px;
+  }
+  .section-head .spacer { flex: 1; }
+  .section-head .link { color: var(--dim); font-size: 10.5px; background: none; border: 0; }
+  .section-head .link:hover { color: var(--muted); }
+
+  .inbox { display: grid; gap: 8px; margin-bottom: 18px; }
+  .alert {
+    position: relative; display: grid; grid-template-columns: 36px 1fr auto;
+    gap: 11px; align-items: center;
+    padding: 11px 12px 11px 15px;
+    border: 1px solid var(--line); border-radius: 12px;
+    background: linear-gradient(180deg, rgba(17,28,39,.95), rgba(13,21,30,.95));
+    overflow: hidden;
+  }
+  .alert::before {
+    content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+    background: var(--amber);
+  }
+  .alert.critical::before { background: var(--red); }
+  .alert.critical {
+    border-color: rgba(255,98,98,.26);
+    background: linear-gradient(180deg, rgba(255,98,98,.075), rgba(13,21,30,.95) 62%);
+  }
+  .alert.question::before { background: var(--blue); }
+  .alert.question { border-color: rgba(76,194,255,.20); }
+  .alert-icon {
+    width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
+    background: rgba(245,165,36,.10); border: 1px solid rgba(245,165,36,.22);
+    color: var(--amber); font-size: 15px;
+  }
+  .alert.critical .alert-icon { background: rgba(255,98,98,.10); border-color: rgba(255,98,98,.24); color: var(--red); }
+  .alert.question .alert-icon { background: rgba(76,194,255,.09); border-color: rgba(76,194,255,.22); color: var(--blue); }
+  .alert-main { min-width: 0; }
+  .alert-top { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .alert-title { font-size: 12.5px; font-weight: 650; color: var(--text); }
+  .tag {
+    font-size: 9px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+    padding: 1px 6px; border-radius: 5px; border: 1px solid var(--line-2); color: var(--muted);
+  }
+  .tag.hot { color: var(--red); border-color: rgba(255,98,98,.3); background: rgba(255,98,98,.07); }
+  .tag.risk { color: var(--amber); border-color: rgba(245,165,36,.3); background: rgba(245,165,36,.07); }
+  .alert-sub { margin-top: 3px; color: var(--muted); font-size: 11px; display: flex; gap: 7px; align-items: center; flex-wrap: wrap; }
+  .alert-sub code {
+    font-family: var(--mono); font-size: 10px; color: #c7d6e5;
+    background: rgba(0,0,0,.28); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px;
+  }
+  .wait { color: var(--amber); font-family: var(--mono); font-size: 10px; }
+  .alert-actions { display: flex; gap: 6px; align-items: center; }
+  .btn {
+    height: 28px; padding: 0 10px; border-radius: 8px;
+    border: 1px solid var(--line-2); background: var(--panel-2); color: var(--muted);
+    font-size: 10.5px; font-weight: 600; white-space: nowrap;
+  }
+  .btn:hover { color: var(--text); border-color: #355068; }
+  .btn.primary { background: rgba(76,194,255,.14); border-color: rgba(76,194,255,.38); color: #bfeaff; }
+  .btn.primary:hover { background: rgba(76,194,255,.2); }
+  .btn.danger { background: rgba(255,98,98,.09); border-color: rgba(255,98,98,.3); color: #ffb3b3; }
+  .btn.danger:hover { background: rgba(255,98,98,.16); }
+  .btn.ghost { background: transparent; border-color: transparent; color: var(--dim); }
+  .btn.ghost:hover { color: var(--muted); background: rgba(255,255,255,.03); }
+
+  /* agent cards */
+  .filters { display: flex; gap: 2px; }
+  .filters button {
+    border: 0; background: transparent; color: var(--dim); font-size: 10.5px;
+    padding: 4px 8px; border-radius: 7px;
+  }
+  .filters button.active { color: var(--text); background: var(--panel-3); }
+  .filters button:hover:not(.active) { color: var(--muted); }
+
+  .agents { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-bottom: 18px; }
+  .agent-card {
+    position: relative; text-align: left; padding: 12px 13px;
+    border: 1px solid var(--line); border-radius: var(--radius);
+    background: linear-gradient(180deg, rgba(17,28,39,.92), rgba(12,19,27,.92));
+    display: flex; flex-direction: column; gap: 9px; min-height: 132px;
+    transition: border-color .15s, transform .15s, background .15s;
+  }
+  .agent-card:hover { border-color: var(--line-2); transform: translateY(-1px); }
+  .agent-card.selected { border-color: rgba(76,194,255,.42); box-shadow: 0 0 0 1px rgba(76,194,255,.12), 0 8px 28px -18px rgba(76,194,255,.5); }
+  .agent-card.waiting { border-color: rgba(245,165,36,.28); }
+  .agent-card.offline { opacity: .62; }
+  .ac-head { display: flex; align-items: center; gap: 8px; }
+  .provider-badge {
+    width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center;
+    font-family: var(--mono); font-size: 11px; font-weight: 800;
+    border: 1px solid transparent;
+  }
+  .provider-badge.claude { color: #ffc39a; background: rgba(224,123,57,.13); border-color: rgba(224,123,57,.28); }
+  .provider-badge.codex { color: #8ff0c6; background: rgba(25,195,125,.11); border-color: rgba(25,195,125,.26); }
+  .provider-badge.dsh { color: #b9ccff; background: rgba(91,140,255,.13); border-color: rgba(91,140,255,.28); }
+  .provider-badge.gemini { color: #d8c8ff; background: rgba(167,139,250,.12); border-color: rgba(167,139,250,.26); }
+  .ac-provider { font-size: 10px; font-weight: 700; letter-spacing: .05em; color: var(--muted); text-transform: uppercase; }
+  .ac-elapsed { margin-left: auto; font-family: var(--mono); font-size: 9.5px; color: var(--dim); }
+  .state-chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 9.5px; font-weight: 700; letter-spacing: .04em;
+    padding: 2px 7px; border-radius: 999px; border: 1px solid var(--line-2); color: var(--muted);
+  }
+  .state-chip .dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+  .state-chip.working { color: #8fdcff; border-color: rgba(76,194,255,.28); background: rgba(76,194,255,.07); }
+  .state-chip.waiting { color: #ffd18a; border-color: rgba(245,165,36,.3); background: rgba(245,165,36,.08); }
+  .state-chip.idle { color: #91a3b5; }
+  .ac-title { font-size: 12.5px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ac-project { margin-top: -5px; color: var(--dim); font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ac-action { display: flex; align-items: center; gap: 7px; min-width: 0; }
+  .tool-chip {
+    flex: 0 0 auto; font-family: var(--mono); font-size: 9.5px; color: #c9d8e8;
+    background: rgba(255,255,255,.045); border: 1px solid var(--line-2);
+    border-radius: 5px; padding: 2px 6px;
+  }
+  .ac-action-text { color: var(--muted); font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .progress { display: flex; align-items: center; gap: 8px; }
+  .progress-track { flex: 1; height: 4px; border-radius: 999px; background: #1a2835; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #3d9bd6, var(--blue)); }
+  .progress-fill.amber { background: linear-gradient(90deg, #b97a18, var(--amber)); }
+  .progress-label { font-family: var(--mono); font-size: 9.5px; color: var(--dim); }
+  .ac-foot { display: flex; align-items: center; gap: 11px; margin-top: auto; color: var(--dim); font-size: 9.5px; }
+  .ac-foot b { color: var(--muted); font-weight: 600; }
+  .ac-foot .prov { margin-left: auto; font-family: var(--mono); font-size: 9px; color: #4f6173; }
+
+  /* timeline */
+  .panel {
+    border: 1px solid var(--line); border-radius: var(--radius);
+    background: linear-gradient(180deg, rgba(16,26,36,.9), rgba(11,18,26,.9));
+    overflow: hidden;
+  }
+  .panel-head {
+    display: flex; align-items: center; gap: 10px; padding: 10px 13px;
+    border-bottom: 1px solid var(--line);
+  }
+  .panel-head h3 { margin: 0; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  .panel-head .legend { display: flex; gap: 10px; margin-left: auto; color: var(--dim); font-size: 9.5px; }
+  .legend span { display: inline-flex; align-items: center; gap: 4px; }
+  .legend i { width: 7px; height: 7px; border-radius: 2px; display: inline-block; }
+  .timeline { padding: 10px 13px 13px; }
+  .tl-scale { display: grid; grid-template-columns: 86px 1fr; gap: 10px; color: #4d6072; font-family: var(--mono); font-size: 9px; margin-bottom: 6px; }
+  .tl-scale .ticks { display: flex; justify-content: space-between; }
+  .tl-row { display: grid; grid-template-columns: 86px 1fr; gap: 10px; align-items: center; height: 30px; }
+  .tl-label { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--muted); font-size: 10px; }
+  .tl-label i { width: 5px; height: 5px; border-radius: 50%; flex: 0 0 auto; }
+  .tl-label span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tl-track {
+    position: relative; height: 18px; border-radius: 5px;
+    background: rgba(255,255,255,.022); border: 1px solid rgba(255,255,255,.035);
+  }
+  .bar {
+    position: absolute; top: 3px; bottom: 3px; border-radius: 4px;
+    background: rgba(76,194,255,.32); border: 1px solid rgba(76,194,255,.38);
+    overflow: hidden;
+  }
+  .bar span {
+    position: absolute; inset: 0; display: flex; align-items: center; padding: 0 5px;
+    font-family: var(--mono); font-size: 8.5px; color: #d8f2ff; white-space: nowrap;
+    text-overflow: ellipsis; overflow: hidden;
+  }
+  .bar.think { background: rgba(167,139,250,.22); border-color: rgba(167,139,250,.34); }
+  .bar.think span { color: #e3d8ff; }
+  .bar.wait { background: rgba(245,165,36,.20); border-color: rgba(245,165,36,.38); }
+  .bar.wait span { color: #ffdca6; }
+  .bar.idle { background: rgba(140,156,174,.10); border-color: rgba(140,156,174,.18); }
+  .bar.idle span { color: #8c9cae; }
+  .bar.codex { background: rgba(25,195,125,.18); border-color: rgba(25,195,125,.32); }
+  .bar.codex span { color: #a9f3d2; }
+  .now-line { position: absolute; top: -4px; bottom: -4px; width: 1px; background: rgba(255,255,255,.55); }
+  .now-line::before {
+    content: ""; position: absolute; top: -3px; left: -2px; width: 5px; height: 5px;
+    border-radius: 50%; background: #fff; box-shadow: 0 0 8px rgba(255,255,255,.7);
+  }
+
+  /* ---------- drawer ---------- */
+  .drawer {
+    min-height: 0; display: flex; flex-direction: column;
+    border-left: 1px solid var(--line);
+    background: linear-gradient(180deg, rgba(13,21,30,.94), rgba(9,14,20,.94));
+  }
+  .drawer-head { padding: 14px 15px 11px; border-bottom: 1px solid var(--line); }
+  .dh-top { display: flex; align-items: center; gap: 8px; }
+  .dh-provider { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+  .dh-close { margin-left: auto; border: 0; background: none; color: var(--dim); font-size: 15px; }
+  .dh-close:hover { color: var(--text); }
+  .dh-title { margin: 9px 0 2px; font-size: 14px; font-weight: 650; letter-spacing: .01em; }
+  .dh-sub { color: var(--dim); font-size: 10px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .drawer-tabs { display: flex; gap: 1px; padding: 0 10px; border-bottom: 1px solid var(--line); }
+  .drawer-tabs button {
+    border: 0; background: none; color: var(--dim); font-size: 10.5px;
+    padding: 9px 7px 8px; border-bottom: 2px solid transparent;
+  }
+  .drawer-tabs button.active { color: var(--text); border-bottom-color: var(--blue); }
+  .drawer-tabs button:hover:not(.active) { color: var(--muted); }
+  .drawer-scroll { flex: 1; overflow: auto; padding: 13px 15px 18px; }
+
+  .detail-block { margin-bottom: 16px; }
+  .detail-label { color: var(--dim); font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 6px; }
+  .now-card {
+    border: 1px solid rgba(76,194,255,.2); border-radius: 11px;
+    background: linear-gradient(180deg, rgba(76,194,255,.07), rgba(76,194,255,.02));
+    padding: 10px 11px;
+  }
+  .now-line-1 { display: flex; align-items: center; gap: 8px; }
+  .now-state { display: inline-flex; align-items: center; gap: 5px; color: #9fe6ff; font-size: 10px; font-weight: 700; }
+  .now-state .pulse { width: 6px; height: 6px; border-radius: 50%; background: var(--blue); box-shadow: 0 0 0 0 rgba(76,194,255,.5); animation: pulse 2s infinite; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(76,194,255,.45); } 70% { box-shadow: 0 0 0 6px rgba(76,194,255,0); } 100% { box-shadow: 0 0 0 0 rgba(76,194,255,0); } }
+  .now-since { margin-left: auto; font-family: var(--mono); font-size: 9px; color: var(--dim); }
+  .now-tool { margin-top: 7px; display: flex; align-items: center; gap: 7px; }
+  .now-tool code { font-family: var(--mono); font-size: 10.5px; color: #dcecf9; }
+  .now-desc { margin-top: 5px; color: var(--muted); font-size: 10.5px; }
+
+  .kv { display: grid; grid-template-columns: 74px 1fr; gap: 6px 9px; font-size: 10.5px; }
+  .kv dt { color: var(--dim); }
+  .kv dd { margin: 0; color: var(--muted); }
+  .kv dd.mono { color: #b9c9da; font-size: 10px; }
+  .metric-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; }
+  .metric {
+    border: 1px solid var(--line); border-radius: 9px; padding: 8px 9px;
+    background: rgba(255,255,255,.018);
+  }
+  .metric b { display: block; font-size: 14px; font-weight: 650; letter-spacing: -.01em; }
+  .metric span { color: var(--dim); font-size: 9px; }
+  .subagent {
+    display: flex; align-items: center; gap: 8px; padding: 6px 0;
+    border-bottom: 1px dashed rgba(255,255,255,.05); font-size: 10.5px;
+  }
+  .subagent:last-child { border-bottom: 0; }
+  .subagent .sa-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--green); }
+  .subagent .sa-dot.run { background: var(--blue); }
+  .subagent .sa-name { color: var(--muted); }
+  .subagent .sa-meta { margin-left: auto; color: var(--dim); font-family: var(--mono); font-size: 9px; }
+  .provenance {
+    display: grid; gap: 5px; font-size: 10px; color: var(--dim);
+    border: 1px dashed var(--line-2); border-radius: 9px; padding: 8px 9px;
+  }
+  .provenance b { color: var(--muted); font-weight: 600; }
+  .drawer-actions { display: grid; gap: 6px; margin-top: 15px; }
+  .drawer-actions .btn { height: 32px; width: 100%; }
+  .danger-note { color: #d99595; font-size: 9.5px; text-align: center; margin-top: 2px; }
+
+  /* transcript fake */
+  .tx { display: grid; gap: 8px; }
+  .tx-row { display: grid; grid-template-columns: 24px 1fr; gap: 7px; }
+  .tx-avatar {
+    width: 22px; height: 22px; border-radius: 7px; display: grid; place-items: center;
+    background: var(--panel-3); border: 1px solid var(--line-2);
+    font-family: var(--mono); font-size: 9px; color: var(--muted);
+  }
+  .tx-body { color: var(--muted); font-size: 10.5px; }
+  .tx-body b { color: var(--text); font-weight: 600; }
+  .tx-body code { font-family: var(--mono); font-size: 9.5px; color: #c7d6e5; background: rgba(0,0,0,.25); padding: 1px 4px; border-radius: 4px; }
+  .tx-time { color: #46586a; font-family: var(--mono); font-size: 9px; margin-left: 5px; }
+
+  .tool-row { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px dashed rgba(255,255,255,.05); }
+  .tool-row:last-child { border-bottom: 0; }
+  .tool-ic { width: 20px; height: 20px; border-radius: 6px; display: grid; place-items: center; background: var(--panel-3); border: 1px solid var(--line); color: var(--muted); font-size: 9px; font-family: var(--mono); }
+  .tool-name { color: var(--text); font-size: 10.5px; }
+  .tool-arg { color: var(--dim); font-family: var(--mono); font-size: 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tool-dur { color: var(--dim); font-family: var(--mono); font-size: 9px; }
+  .ok { color: var(--green); }
+
+  /* ---------- status bar ---------- */
+  .statusbar {
+    display: flex; align-items: center; gap: 14px; padding: 0 16px;
+    border-top: 1px solid var(--line);
+    background: rgba(8,13,19,.92);
+    color: #4f6173; font-family: var(--mono); font-size: 9.5px;
+  }
+  .statusbar .live { display: inline-flex; align-items: center; gap: 5px; color: #71c9a0; }
+  .statusbar .live i { width: 5px; height: 5px; border-radius: 50%; background: var(--green); box-shadow: 0 0 6px rgba(57,217,138,.8); }
+  .statusbar .sp { flex: 1; }
+  .statusbar b { color: var(--muted); font-weight: 500; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 52px; transform: translateX(-50%) translateY(10px);
+    padding: 8px 14px; border-radius: 9px; border: 1px solid rgba(76,194,255,.3);
+    background: rgba(14,30,42,.96); color: #cfeeff; font-size: 11px;
+    opacity: 0; pointer-events: none; transition: opacity .18s, transform .18s; z-index: 20;
+    box-shadow: 0 10px 30px -12px rgba(0,0,0,.8);
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  .mock-flag {
+    position: fixed; right: 12px; bottom: 36px; z-index: 10;
+    font-family: var(--mono); font-size: 9px; letter-spacing: .18em;
+    color: #3f5061; border: 1px solid #233342; border-radius: 5px;
+    padding: 2px 6px; background: rgba(7,11,16,.7);
+  }
+
+  @media (max-width: 1250px) {
+    .body { grid-template-columns: 232px minmax(0, 1fr); }
+    .drawer { display: none; }
+    .brand { min-width: 210px; }
+    .view-tabs { display: none; }
+  }
+  @media (max-width: 900px) {
+    .body { grid-template-columns: 1fr; }
+    .rail { display: none; }
+    .agents { grid-template-columns: 1fr; }
+    .global-stats { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ============ top bar ============ -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <div>
+        <h1>Mission Control</h1>
+        <div class="sub">本地 Coding Agent 统一看板 · 概念稿</div>
+      </div>
+    </div>
+
+    <div class="global-stats" aria-label="全局状态">
+      <span class="stat-pill working"><i class="dot"></i><b>3</b> 运行中</span>
+      <span class="stat-pill waiting"><i class="dot"></i><b>2</b> 待处理</span>
+      <span class="stat-pill offline"><i class="dot"></i><b>1</b> 离线</span>
+      <span class="stat-pill"><b>42.1k</b> tokens</span>
+    </div>
+
+    <div class="top-spacer"></div>
+
+    <nav class="view-tabs" aria-label="视图切换">
+      <button class="active">Mission Control</button>
+      <button data-view="office">Office</button>
+      <button data-view="timeline">Timeline</button>
+      <button data-view="costs">Costs</button>
+    </nav>
+
+    <span class="kbd-hint">⌘K <kbd>搜索</kbd></span>
+    <button class="icon-btn" aria-label="通知设置" title="通知设置">◔</button>
+    <button class="pause-btn" id="pause-all">⏸ 全部暂停</button>
+  </header>
+
+  <!-- ============ body ============ -->
+  <div class="body">
+
+    <!-- ============ left rail ============ -->
+    <aside class="rail" aria-label="工作区与会话">
+      <div class="rail-scroll">
+        <div class="rail-head"><span>Workspaces</span><button title="新建工作区">＋</button></div>
+
+        <div class="workspace">
+          <div class="ws-head"><span class="chev">▾</span> CC可视化 <span class="count">3</span></div>
+
+          <button class="session active" data-state="working" data-key="claude:9f2a" data-title="重构登录模块" data-provider="claude">
+            <span class="s-dot"></span>
+            <span class="s-main">
+              <span class="s-title">重构登录模块</span>
+              <span class="s-meta"><span class="p p-claude">CLAUDE</span> · 12m · 34 工具</span>
+            </span>
+            <span class="s-time">12m</span>
+          </button>
+
+          <button class="session" data-state="working" data-key="dsh:9b72" data-title="DSH · 测试重构" data-provider="dsh">
+            <span class="s-dot"></span>
+            <span class="s-main">
+              <span class="s-title">DSH · 测试重构</span>
+              <span class="s-meta"><span class="p p-dsh">DSH</span> · 7m · 4/7 步</span>
+            </span>
+            <span class="s-time">7m</span>
+          </button>
+
+          <button class="session" data-state="waiting" data-key="codex:p01" data-title="推送登录修复" data-provider="codex">
+            <span class="s-dot"></span>
+            <span class="s-main">
+              <span class="s-title">推送登录修复</span>
+              <span class="s-meta"><span class="p p-codex">CODEX</span> · 等审批</span>
+            </span>
+            <span class="s-badge">2m</span>
+          </button>
+        </div>
+
+        <div class="workspace">
+          <div class="ws-head"><span class="chev">▾</span> AISG / Jev <span class="count">2</span></div>
+
+          <button class="session" data-state="offline" data-key="codex:old" data-title="安全层调研" data-provider="codex">
+            <span class="s-dot"></span>
+            <span class="s-main">
+              <span class="s-title">安全层调研</span>
+              <span class="s-meta"><span class="p p-codex">CODEX</span> · 2h 前结束</span>
+            </span>
+            <span class="s-time">2h</span>
+          </button>
+
+          <button class="session" data-state="idle" data-key="gemini:app" data-title="Gemini 桌面端" data-provider="gemini">
+            <span class="s-dot"></span>
+            <span class="s-main">
+              <span class="s-title">Gemini 桌面端</span>
+              <span class="s-meta"><span class="p p-gemini">GEMINI</span> · 仅在场</span>
+            </span>
+            <span class="s-time">—</span>
+          </button>
+        </div>
+
+        <div class="rail-head" style="padding-top:4px"><span>Pinned</span></div>
+        <button class="session" data-state="working" data-key="claude:pin" data-title="夜间回归测试" data-provider="claude">
+          <span class="s-dot"></span>
+          <span class="s-main">
+            <span class="s-title">夜间回归测试</span>
+            <span class="s-meta"><span class="p p-claude">CLAUDE</span> · 21m · 2 子 agent</span>
+          </span>
+          <span class="s-time">21m</span>
+        </button>
+      </div>
+
+      <div class="rail-foot">
+        <div class="rail-foot-title">Adapter health</div>
+        <div class="adapter">
+          <div class="adapter-name"><span class="a-dot"></span> Claude hooks</div>
+          <div class="adapter-lat">8ms</div>
+          <div class="adapter-detail">Notification + PermissionRequest 已连接</div>
+        </div>
+        <div class="adapter">
+          <div class="adapter-name"><span class="a-dot"></span> Codex rollout</div>
+          <div class="adapter-lat">2.1s</div>
+          <div class="adapter-detail">tail 3 个活跃文件 · 只读</div>
+        </div>
+        <div class="adapter">
+          <div class="adapter-name"><span class="a-dot"></span> DSH bridge</div>
+          <div class="adapter-lat">80ms</div>
+          <div class="adapter-detail">session/event · exact</div>
+        </div>
+        <div class="adapter">
+          <div class="adapter-name"><span class="a-dot warn"></span> Gemini presence</div>
+          <div class="adapter-lat">推断</div>
+          <div class="adapter-detail">进程在跑 · 无结构化接口</div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ============ main ============ -->
+    <main class="main" aria-label="任务控制台">
+
+      <div class="section-head">
+        <h2>需要你拍板</h2>
+        <span class="count" id="attention-count">2</span>
+        <span class="spacer"></span>
+        <button class="link">全部标为已读</button>
+      </div>
+
+      <div class="inbox" id="inbox">
+        <article class="alert critical" data-alert="codex-approval">
+          <div class="alert-icon" aria-hidden="true">⚠</div>
+          <div class="alert-main">
+            <div class="alert-top">
+              <span class="alert-title">Codex 请求推送到远端</span>
+              <span class="tag hot">BLOCKING</span>
+              <span class="tag risk">EXTERNAL WRITE</span>
+              <span class="wait">等 2m 14s</span>
+            </div>
+            <div class="alert-sub">
+              <span class="p p-codex mono">CODEX</span>
+              <span>推送登录修复 · <code>git push origin main</code></span>
+            </div>
+          </div>
+          <div class="alert-actions">
+            <button class="btn danger" data-decision="deny">拒绝</button>
+            <button class="btn ghost" data-decision="view">看命令</button>
+            <button class="btn primary" data-decision="allow">允许一次</button>
+          </div>
+        </article>
+
+        <article class="alert question" data-alert="claude-question">
+          <div class="alert-icon" aria-hidden="true">?</div>
+          <div class="alert-main">
+            <div class="alert-top">
+              <span class="alert-title">Claude 在等你回答</span>
+              <span class="tag">QUESTION</span>
+              <span class="wait">等 48s</span>
+            </div>
+            <div class="alert-sub">
+              <span class="p p-claude mono">CLAUDE</span>
+              <span>重构登录模块 · “是否覆盖 <code>src/auth/login.ts</code> 的旧实现？”</span>
+            </div>
+          </div>
+          <div class="alert-actions">
+            <button class="btn ghost" data-decision="focus">打开终端</button>
+            <button class="btn primary" data-decision="answer">回答</button>
+          </div>
+        </article>
+      </div>
+
+      <div class="section-head">
+        <h2>活跃 Agent</h2>
+        <span class="spacer"></span>
+        <div class="filters" role="group" aria-label="过滤">
+          <button class="active" data-filter="all">全部 4</button>
+          <button data-filter="attention">需要我 2</button>
+          <button data-filter="working">运行中 3</button>
+          <button data-filter="offline">离线 1</button>
+        </div>
+      </div>
+
+      <div class="agents" id="agents">
+        <button class="agent-card selected" data-agent="claude" data-state="working" data-provider="claude">
+          <div class="ac-head">
+            <span class="provider-badge claude">C</span>
+            <span class="ac-provider">Claude Code</span>
+            <span class="ac-elapsed">12m 08s</span>
+          </div>
+          <div class="ac-title">重构登录模块</div>
+          <div class="ac-project">CC可视化 · src/auth/</div>
+          <div class="ac-action">
+            <span class="tool-chip">Edit</span>
+            <span class="ac-action-text mono">src/auth/login.ts</span>
+          </div>
+          <div class="progress">
+            <div class="progress-track"><div class="progress-fill" style="width:64%"></div></div>
+            <span class="progress-label">34 tools</span>
+          </div>
+          <div class="ac-foot">
+            <span><b>2</b> 子 agent</span>
+            <span><b>3</b> 文件改动</span>
+            <span class="prov">hook · exact</span>
+          </div>
+        </button>
+
+        <button class="agent-card" data-agent="dsh" data-state="working" data-provider="dsh">
+          <div class="ac-head">
+            <span class="provider-badge dsh">D</span>
+            <span class="ac-provider">DeepSeek Harness</span>
+            <span class="ac-elapsed">7m 21s</span>
+          </div>
+          <div class="ac-title">DSH · 测试重构</div>
+          <div class="ac-project">CC可视化 · web/</div>
+          <div class="ac-action">
+            <span class="tool-chip">pwsh</span>
+            <span class="ac-action-text mono">npm test -- --runInBand</span>
+          </div>
+          <div class="progress">
+            <div class="progress-track"><div class="progress-fill" style="width:57%"></div></div>
+            <span class="progress-label">4 / 7 步</span>
+          </div>
+          <div class="ac-foot">
+            <span><b>28</b> tools</span>
+            <span><b>42.1k</b> tokens</span>
+            <span class="prov">event-bus · exact</span>
+          </div>
+        </button>
+
+        <button class="agent-card waiting" data-agent="codex" data-state="waiting" data-provider="codex">
+          <div class="ac-head">
+            <span class="provider-badge codex">X</span>
+            <span class="ac-provider">Codex</span>
+            <span class="ac-elapsed">2m 14s</span>
+          </div>
+          <div class="ac-title">推送登录修复</div>
+          <div class="ac-project">CC可视化 · main</div>
+          <div class="ac-action">
+            <span class="tool-chip">shell</span>
+            <span class="ac-action-text mono">git push origin main</span>
+          </div>
+          <div class="progress">
+            <div class="progress-track"><div class="progress-fill amber" style="width:100%"></div></div>
+            <span class="progress-label">等审批</span>
+          </div>
+          <div class="ac-foot">
+            <span class="state-chip waiting"><span class="dot"></span>阻塞</span>
+            <span class="prov">app-server · exact</span>
+          </div>
+        </button>
+
+        <button class="agent-card offline" data-agent="gemini" data-state="offline" data-provider="gemini">
+          <div class="ac-head">
+            <span class="provider-badge gemini">G</span>
+            <span class="ac-provider">Gemini App</span>
+            <span class="ac-elapsed">—</span>
+          </div>
+          <div class="ac-title">Gemini 桌面端</div>
+          <div class="ac-project">仅进程在场 · 无结构化接口</div>
+          <div class="ac-action">
+            <span class="tool-chip">presence</span>
+            <span class="ac-action-text">窗口未显示，无法判断任务状态</span>
+          </div>
+          <div class="progress">
+            <div class="progress-track"><div class="progress-fill" style="width:0%"></div></div>
+            <span class="progress-label">unknown</span>
+          </div>
+          <div class="ac-foot">
+            <span class="state-chip idle"><span class="dot"></span>在场</span>
+            <span class="prov">presence · inferred</span>
+          </div>
+        </button>
+      </div>
+
+      <section class="panel" aria-label="最近 30 分钟时间线">
+        <div class="panel-head">
+          <h3>时间线 · 最近 30 分钟</h3>
+          <div class="legend">
+            <span><i style="background:rgba(76,194,255,.55)"></i>工具</span>
+            <span><i style="background:rgba(167,139,250,.55)"></i>思考</span>
+            <span><i style="background:rgba(245,165,36,.6)"></i>等待</span>
+          </div>
+        </div>
+        <div class="timeline">
+          <div class="tl-scale">
+            <span></span>
+            <div class="ticks"><span>10:10</span><span>10:20</span><span>10:30</span><span>10:40</span><span>现在</span></div>
+          </div>
+
+          <div class="tl-row">
+            <div class="tl-label"><i style="background:var(--claude)"></i><span>Claude</span></div>
+            <div class="tl-track">
+              <div class="bar" style="left:2%;width:13%"><span>Read</span></div>
+              <div class="bar think" style="left:16%;width:9%"><span>think</span></div>
+              <div class="bar" style="left:26%;width:18%"><span>Edit</span></div>
+              <div class="bar think" style="left:45%;width:6%"><span>think</span></div>
+              <div class="bar" style="left:52%;width:12%"><span>Bash</span></div>
+              <div class="bar" style="left:66%;width:18%"><span>Edit</span></div>
+              <div class="now-line" style="left:86%"></div>
+            </div>
+          </div>
+
+          <div class="tl-row">
+            <div class="tl-label"><i style="background:var(--dsh)"></i><span>DSH</span></div>
+            <div class="tl-track">
+              <div class="bar think" style="left:8%;width:11%"><span>think</span></div>
+              <div class="bar" style="left:20%;width:16%"><span>tool</span></div>
+              <div class="bar" style="left:38%;width:9%"><span>todo</span></div>
+              <div class="bar think" style="left:48%;width:6%"><span>think</span></div>
+              <div class="bar" style="left:55%;width:22%"><span>pwsh · test</span></div>
+              <div class="now-line" style="left:86%"></div>
+            </div>
+          </div>
+
+          <div class="tl-row">
+            <div class="tl-label"><i style="background:var(--codex)"></i><span>Codex</span></div>
+            <div class="tl-track">
+              <div class="bar codex" style="left:0%;width:16%"><span>exec</span></div>
+              <div class="bar codex" style="left:17%;width:13%"><span>apply_patch</span></div>
+              <div class="bar codex" style="left:31%;width:10%"><span>exec</span></div>
+              <div class="bar wait" style="left:42%;width:46%"><span>等待审批 · git push</span></div>
+              <div class="now-line" style="left:86%"></div>
+            </div>
+          </div>
+
+          <div class="tl-row">
+            <div class="tl-label"><i style="background:var(--gemini)"></i><span>Gemini</span></div>
+            <div class="tl-track">
+              <div class="bar idle" style="left:0%;width:86%"><span>无结构化事件 · presence only</span></div>
+              <div class="now-line" style="left:86%"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ============ drawer ============ -->
+    <aside class="drawer" id="drawer" aria-label="会话详情">
+      <div class="drawer-head">
+        <div class="dh-top">
+          <span class="dh-provider"><span class="provider-badge dsh" style="width:20px;height:20px;font-size:9px">D</span> DeepSeek Harness</span>
+          <button class="dh-close" id="drawer-close" aria-label="关闭详情">×</button>
+        </div>
+        <h2 class="dh-title" id="drawer-title">DSH · 测试重构</h2>
+        <div class="dh-sub" id="drawer-sub">
+          <span>CC可视化</span><span class="dim">/</span><span class="mono">session-9b72…</span>
+          <span class="tag" style="color:#9fd8ff;border-color:rgba(76,194,255,.25)">EXACT</span>
+        </div>
+      </div>
+
+      <div class="drawer-tabs" role="tablist">
+        <button class="active" data-tab="now">Now</button>
+        <button data-tab="transcript">Transcript</button>
+        <button data-tab="tools">Tools</button>
+        <button data-tab="subagents">Subagents</button>
+        <button data-tab="controls">Controls</button>
+      </div>
+
+      <div class="drawer-scroll" id="drawer-scroll">
+        <div data-pane="now">
+          <div class="detail-block">
+            <div class="detail-label">当前动作</div>
+            <div class="now-card">
+              <div class="now-line-1">
+                <span class="now-state"><span class="pulse"></span> 正在执行</span>
+                <span class="now-since">已 1m 12s</span>
+              </div>
+              <div class="now-tool">
+                <span class="tool-chip">pwsh</span>
+                <code>npm test -- --runInBand</code>
+              </div>
+              <div class="now-desc">运行 web/control 的 reducer 单测；上一条命令已通过。</div>
+            </div>
+          </div>
+
+          <div class="detail-block">
+            <div class="detail-label">进度</div>
+            <div class="progress" style="margin-top:2px">
+              <div class="progress-track" style="height:6px"><div class="progress-fill" style="width:57%"></div></div>
+              <span class="progress-label">4 / 7 步</span>
+            </div>
+            <div class="kv" style="margin-top:9px">
+              <dt>当前任务</dt><dd>把 activity 状态映射到卡片</dd>
+              <dt>项目</dt><dd>CC可视化</dd>
+              <dt>模型</dt><dd class="mono">deepseek-v4 · high</dd>
+            </div>
+          </div>
+
+          <div class="detail-block">
+            <div class="detail-label">会话指标</div>
+            <div class="metric-grid">
+              <div class="metric"><b>28</b><span>工具调用</span></div>
+              <div class="metric"><b>7</b><span>轮次</span></div>
+              <div class="metric"><b>42.1k</b><span>tokens</span></div>
+              <div class="metric"><b>3m 12s</b><span>LLM 时间</span></div>
+            </div>
+          </div>
+
+          <div class="detail-block">
+            <div class="detail-label">子 Agent</div>
+            <div id="subagent-list">
+              <div class="subagent"><span class="sa-dot run"></span><span class="sa-name">test-writer</span><span class="sa-meta">working · 1m</span></div>
+              <div class="subagent"><span class="sa-dot"></span><span class="sa-name">explore-web</span><span class="sa-meta">done · 2m</span></div>
+            </div>
+          </div>
+
+          <div class="detail-block">
+            <div class="detail-label">来源与置信度</div>
+            <div class="provenance">
+              <span><b>source</b> · event-bus (session/event)</span>
+              <span><b>confidence</b> · exact</span>
+              <span><b>seq</b> · 282 · <b>last event</b> · 1.2s ago</span>
+            </div>
+          </div>
+
+          <div class="drawer-actions">
+            <button class="btn primary" data-toast="已聚焦输入框（模拟）">派发指令</button>
+            <button class="btn" data-toast="已请求停止本轮（模拟）">停止本轮</button>
+            <button class="btn ghost" data-toast="打开 DSH 桌面端（模拟）">打开 DSH</button>
+            <div class="danger-note">停止自管会话需要二次确认</div>
+          </div>
+        </div>
+
+        <div data-pane="transcript" hidden>
+          <div class="tx">
+            <div class="tx-row"><div class="tx-avatar">U</div><div class="tx-body"><b>你</b><span class="tx-time">10:31</span><br>把 dashboard 的状态模型先抽出来，别直接改办公室。</div></div>
+            <div class="tx-row"><div class="tx-avatar" style="color:#b9ccff">D</div><div class="tx-body"><b>DSH</b><span class="tx-time">10:32</span><br>先读 <code>server/state.mjs</code> 和 <code>web/app.js</code>，确认现有字段。再建 <code>core/events.mjs</code>。</div></div>
+            <div class="tx-row"><div class="tx-avatar" style="color:#b9ccff">D</div><div class="tx-body"><b>DSH</b><span class="tx-time">10:37</span><br>已抽出 SessionView；正在跑 reducer 单测。</div></div>
+          </div>
+          <div class="provenance" style="margin-top:12px">
+            <span><b>注意</b> · transcript 默认只存摘要；完整内容留在 provider 原生日志。</span>
+          </div>
+        </div>
+
+        <div data-pane="tools" hidden>
+          <div class="tool-row"><div class="tool-ic">R</div><div><div class="tool-name">Read</div><div class="tool-arg">server/state.mjs</div></div><div class="tool-dur ok">120ms</div></div>
+          <div class="tool-row"><div class="tool-ic">G</div><div><div class="tool-name">Grep</div><div class="tool-arg">"MAX_SESSIONS"</div></div><div class="tool-dur ok">44ms</div></div>
+          <div class="tool-row"><div class="tool-ic">E</div><div><div class="tool-name">Edit</div><div class="tool-arg">server/core/events.mjs</div></div><div class="tool-dur ok">310ms</div></div>
+          <div class="tool-row"><div class="tool-ic">P</div><div><div class="tool-name">pwsh</div><div class="tool-arg">npm test -- --runInBand</div></div><div class="tool-dur">running</div></div>
+        </div>
+
+        <div data-pane="subagents" hidden>
+          <div class="subagent"><span class="sa-dot run"></span><span class="sa-name">test-writer · general</span><span class="sa-meta">1m 04s</span></div>
+          <div class="subagent"><span class="sa-dot"></span><span class="sa-name">explore-web · Explore</span><span class="sa-meta">2m 11s</span></div>
+          <div class="provenance" style="margin-top:10px">
+            <span><b>父会话</b> · dsh:9b72… · <b>子 agent</b> 由 delegationDepth 识别</span>
+          </div>
+        </div>
+
+        <div data-pane="controls" hidden>
+          <div class="detail-block">
+            <div class="detail-label">Capabilities</div>
+            <div class="kv">
+              <dt>prompt</dt><dd class="ok">supported</dd>
+              <dt>approve</dt><dd class="ok">supported</dd>
+              <dt>stop</dt><dd class="ok">supported</dd>
+              <dt>focus</dt><dd class="ok">supported</dd>
+              <dt>resume</dt><dd>unknown</dd>
+            </div>
+          </div>
+          <div class="drawer-actions">
+            <button class="btn primary" data-toast="派发指令（模拟）">派发指令</button>
+            <button class="btn" data-toast="停止本轮（模拟）">停止本轮</button>
+            <button class="btn danger" data-toast="关闭会话需要二次确认（模拟）">关闭会话</button>
+          </div>
+          <div class="provenance" style="margin-top:12px">
+            <span><b>控制走 capability matrix</b>；不支持的动作返回 unsupported，不重试、不伪造成功。</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ============ status bar ============ -->
+  <footer class="statusbar">
+    <span class="live"><i></i> SSE connected</span>
+    <span>event 1,284</span>
+    <span>adapted 4 / 4</span>
+    <span class="sp"></span>
+    <span>store: JSONL + snapshot</span>
+    <span>retention 7d</span>
+    <span>local only</span>
+  </footer>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="mock-flag">CONCEPT · MOCK DATA</div>
+
+<script>
+  const $ = (s, root = document) => root.querySelector(s);
+  const $$ = (s, root = document) => [...root.querySelectorAll(s)];
+
+  let toastTimer;
+  function toast(message) {
+    const el = $("#toast");
+    el.textContent = message;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 2200);
+  }
+
+  // ---- attention actions (mock) ----
+  $$("#inbox [data-decision]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const card = btn.closest(".alert");
+      const decision = btn.dataset.decision;
+      if (decision === "view") {
+        toast("命令：git push origin main  （模拟，不执行）");
+        return;
+      }
+      card.style.transition = "opacity .18s, transform .18s";
+      card.style.opacity = "0";
+      card.style.transform = "translateX(8px)";
+      setTimeout(() => {
+        card.remove();
+        const left = $$("#inbox .alert").length;
+        const count = $("#attention-count");
+        if (count) count.textContent = String(left);
+        if (left === 0) {
+          const head = $("#inbox");
+          head.innerHTML = '<div class="alert question" style="grid-template-columns:36px 1fr"><div class="alert-icon">✓</div><div class="alert-main"><div class="alert-title">没有待处理事项</div><div class="alert-sub">所有 agent 都在自主运行；下一次需要你会出现在这里。</div></div></div>';
+        }
+        toast(decision === "allow" ? "已允许一次（模拟）" : decision === "deny" ? "已拒绝（模拟）" : "已打开原生界面（模拟）");
+      }, 190);
+    });
+  });
+
+  // ---- filter agent cards ----
+  $$(".filters button").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      $$(".filters button").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      const filter = btn.dataset.filter;
+      $$(".agent-card").forEach((card) => {
+        const state = card.dataset.state;
+        const show = filter === "all"
+          || (filter === "attention" && card.classList.contains("waiting"))
+          || (filter === "working" && state === "working")
+          || (filter === "offline" && state === "offline");
+        card.style.display = show ? "" : "none";
+      });
+    });
+  });
+
+  // ---- select agent → update drawer ----
+  const sessions = {
+    claude: {
+      provider: "Claude Code", badge: "C", badgeClass: "claude",
+      title: "重构登录模块", sub: "CC可视化 / src/auth/", exact: true,
+      state: "正在执行", tool: "Edit", arg: "src/auth/login.ts",
+      desc: "把 login.ts 的旧回调改成 async/await；已跑过一次 typecheck。",
+      progress: "64%", progressLabel: "34 tools",
+      metrics: [["34", "工具调用"], ["9", "轮次"], ["—", "tokens"], ["2m 08s", "工具时间"]],
+      subagents: [["run", "test-writer", "working · 3m"], ["", "explore-auth", "done · 5m"]],
+      source: "hook · exact"
+    },
+    dsh: {
+      provider: "DeepSeek Harness", badge: "D", badgeClass: "dsh",
+      title: "DSH · 测试重构", sub: "CC可视化 / web/", exact: true,
+      state: "正在执行", tool: "pwsh", arg: "npm test -- --runInBand",
+      desc: "运行 web/control 的 reducer 单测；上一条命令已通过。",
+      progress: "57%", progressLabel: "4 / 7 步",
+      metrics: [["28", "工具调用"], ["7", "轮次"], ["42.1k", "tokens"], ["3m 12s", "LLM 时间"]],
+      subagents: [["run", "test-writer", "working · 1m"], ["", "explore-web", "done · 2m"]],
+      source: "event-bus · exact"
+    },
+    codex: {
+      provider: "Codex", badge: "X", badgeClass: "codex",
+      title: "推送登录修复", sub: "CC可视化 / main", exact: true,
+      state: "等待审批", tool: "shell", arg: "git push origin main",
+      desc: "外部写操作已暂停，等待你决定；命令已通过 dry-run 校验。",
+      progress: "100%", progressLabel: "等审批",
+      metrics: [["18", "工具调用"], ["4", "轮次"], ["12.7k", "tokens"], ["1m 44s", "工具时间"]],
+      subagents: [["", "guardian-review", "done · 12s"]],
+      source: "app-server · exact"
+    },
+    gemini: {
+      provider: "Gemini App", badge: "G", badgeClass: "gemini",
+      title: "Gemini 桌面端", sub: "AISG / Jev", exact: false,
+      state: "仅在场", tool: "presence", arg: "窗口未显示",
+      desc: "没有本地会话接口；只能确认进程存在。深度状态需要 UIA 或 CLI 适配器。",
+      progress: "0%", progressLabel: "unknown",
+      metrics: [["—", "工具调用"], ["—", "轮次"], ["—", "tokens"], ["—", "耗时"]],
+      subagents: [],
+      source: "presence · inferred"
+    }
+  };
+
+  function selectAgent(key) {
+    const s = sessions[key];
+    if (!s) return;
+    $$(".agent-card").forEach((c) => c.classList.toggle("selected", c.dataset.agent === key));
+    $$(".session").forEach((c) => c.classList.toggle("active", c.dataset.key && c.dataset.key.startsWith(key)));
+
+    $("#drawer-title").textContent = s.title;
+    $("#drawer-sub").innerHTML =
+      `<span>${s.sub}</span><span class="dim">/</span>` +
+      `<span class="mono">${key}:native</span>` +
+      `<span class="tag" style="${s.exact ? "color:#9fd8ff;border-color:rgba(76,194,255,.25)" : "color:#ffd18a;border-color:rgba(245,165,36,.28)"}">${s.exact ? "EXACT" : "INFERRED"}</span>`;
+
+    const head = $(".dh-provider");
+    head.innerHTML = `<span class="provider-badge ${s.badgeClass}" style="width:20px;height:20px;font-size:9px">${s.badge}</span> ${s.provider}`;
+
+    const now = $('[data-pane="now"]');
+    now.querySelector(".now-state").innerHTML = `<span class="pulse"></span> ${s.state}`;
+    now.querySelector(".now-tool").innerHTML = `<span class="tool-chip">${s.tool}</span><code>${s.arg}</code>`;
+    now.querySelector(".now-desc").textContent = s.desc;
+    now.querySelector(".progress-fill").style.width = s.progress;
+    now.querySelector(".progress-label").textContent = s.progressLabel;
+
+    const grid = now.querySelector(".metric-grid");
+    grid.innerHTML = s.metrics.map(([v, l]) => `<div class="metric"><b>${v}</b><span>${l}</span></div>`).join("");
+
+    const saHost = now.querySelector("#subagent-list");
+    if (saHost) {
+      saHost.innerHTML = s.subagents.length
+        ? s.subagents.map(([cls, name, meta]) =>
+            `<div class="subagent"><span class="sa-dot ${cls}"></span><span class="sa-name">${name}</span><span class="sa-meta">${meta}</span></div>`
+          ).join("")
+        : '<div class="dim" style="font-size:10px">无子 agent</div>';
+    }
+    now.querySelector(".provenance").innerHTML =
+      `<span><b>source</b> · ${s.source}</span><span><b>confidence</b> · ${s.exact ? "exact" : "inferred"}</span><span><b>last event</b> · 1.2s ago</span>`;
+  }
+
+  $$(".agent-card").forEach((card) => {
+    card.addEventListener("click", () => selectAgent(card.dataset.agent));
+  });
+  $$(".session").forEach((row) => {
+    row.addEventListener("click", () => {
+      const provider = row.dataset.provider;
+      if (sessions[provider]) selectAgent(provider);
+    });
+  });
+
+  // ---- drawer tabs ----
+  $$(".drawer-tabs button").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      $$(".drawer-tabs button").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      $$("[data-pane]").forEach((pane) => {
+        pane.hidden = pane.dataset.pane !== btn.dataset.tab;
+      });
+      $("#drawer-scroll").scrollTop = 0;
+    });
+  });
+
+  // ---- generic toast buttons ----
+  $$("[data-toast]").forEach((btn) => {
+    btn.addEventListener("click", () => toast(btn.dataset.toast));
+  });
+
+  // ---- view tabs (concept) ----
+  $$(".view-tabs button").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (btn.dataset.view) {
+        toast(`「${btn.textContent}」视图在实现中；办公室视图保留为氛围模式。`);
+        return;
+      }
+      $$(".view-tabs button").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+    });
+  });
+
+  // ---- pause all (mock) ----
+  $("#pause-all").addEventListener("click", () => {
+    toast("已请求暂停全部自管会话（模拟，需要二次确认）");
+  });
+
+  // ---- drawer close (mock) ----
+  $("#drawer-close").addEventListener("click", () => {
+    toast("详情抽屉关闭（概念稿中仅提示）");
+  });
+</script>
+</body>
+</html>

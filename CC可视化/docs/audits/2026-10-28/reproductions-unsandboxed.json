@@ -1,0 +1,55 @@
+{
+  "snapshot": {
+    "beforeSessions": 50,
+    "afterSessions": 40,
+    "beforeTools": 1,
+    "afterTools": 0,
+    "beforeSubagents": 1,
+    "afterSubagents": 0,
+    "beforeTurnActive": true,
+    "afterTurnActive": false,
+    "receipt": {
+      "restored": 40,
+      "replayed": 0
+    }
+  },
+  "codexRestart": {
+    "before": {
+      "toolCalls": 1,
+      "turns": 1,
+      "tokensIn": 0,
+      "tokensOut": 0,
+      "llmMs": 0,
+      "toolMs": 0
+    },
+    "after": {
+      "toolCalls": 2,
+      "turns": 2,
+      "tokensIn": 0,
+      "tokensOut": 0,
+      "llmMs": 0,
+      "toolMs": 0
+    }
+  },
+  "resumeAfterIdle": {
+    "presence": "offline",
+    "phase": "acting",
+    "stale": false,
+    "running": 0
+  },
+  "abortedTool": {
+    "phase": "idle",
+    "toolStatus": "running",
+    "attention": "stalled"
+  },
+  "terminalApprovalAfterToolCompleted": {
+    "phase": "thinking",
+    "toolStatus": "ok",
+    "attention": "approval"
+  },
+  "geminiUnchangedProbe": {
+    "probeReportsRunning": 3,
+    "presence": "offline",
+    "adapterStatus": "running"
+  }
+}

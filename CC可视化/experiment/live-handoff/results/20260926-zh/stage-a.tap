@@ -1,0 +1,145 @@
+TAP version 13
+# Subtest: 用户原有中文哨兵保留
+ok 1 - 用户原有中文哨兵保留
+  ---
+  duration_ms: 0.6088
+  type: 'test'
+  ...
+# Subtest: 归一化返回精确新对象且不修改输入
+ok 2 - 归一化返回精确新对象且不修改输入
+  ---
+  duration_ms: 1.1437
+  type: 'test'
+  ...
+# Subtest: 非法归一化输入被拒绝
+ok 3 - 非法归一化输入被拒绝
+  ---
+  duration_ms: 0.3827
+  type: 'test'
+  ...
+# Subtest: 有效状态与安全整数上界
+ok 4 - 有效状态与安全整数上界
+  ---
+  duration_ms: 0.1118
+  type: 'test'
+  ...
+# Subtest: 中文与 emoji 保留且不做兼容性归一化
+ok 5 - 中文与 emoji 保留且不做兼容性归一化
+  ---
+  duration_ms: 0.0877
+  type: 'test'
+  ...
+# Subtest: 聚合全部状态并按普通字符串比较排序
+not ok 6 - 聚合全部状态并按普通字符串比较排序
+  ---
+  duration_ms: 0.1313
+  type: 'test'
+  location: 'C:\\Users\\User\\AppData\\Local\\Temp\\cc-hub-live-中文-4AKwFd\\project\\acceptance.test.mjs:26:1'
+  failureType: 'testCodeFailure'
+  error: 'TODO summarizeJobs'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    summarizeJobs (file:///C:/Users/User/AppData/Local/Temp/cc-hub-live-%E4%B8%AD%E6%96%87-4AKwFd/project/jobs.mjs:42:9)
+    TestContext.<anonymous> (file:///C:/Users/User/AppData/Local/Temp/cc-hub-live-%E4%B8%AD%E6%96%87-4AKwFd/project/acceptance.test.mjs:34:20)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1106:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:788:18)
+    Test.postRun (node:internal/test_runner/test:1235:19)
+    Test.run (node:internal/test_runner/test:1163:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:788:7)
+  ...
+# Subtest: 空数组与非数组检查
+not ok 7 - 空数组与非数组检查
+  ---
+  duration_ms: 0.0722
+  type: 'test'
+  location: 'C:\\Users\\User\\AppData\\Local\\Temp\\cc-hub-live-中文-4AKwFd\\project\\acceptance.test.mjs:39:1'
+  failureType: 'testCodeFailure'
+  error: 'TODO summarizeJobs'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    summarizeJobs (file:///C:/Users/User/AppData/Local/Temp/cc-hub-live-%E4%B8%AD%E6%96%87-4AKwFd/project/jobs.mjs:42:9)
+    TestContext.<anonymous> (file:///C:/Users/User/AppData/Local/Temp/cc-hub-live-%E4%B8%AD%E6%96%87-4AKwFd/project/acceptance.test.mjs:40:20)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1106:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:788:18)
+    Test.postRun (node:internal/test_runner/test:1235:19)
+    Test.run (node:internal/test_runner/test:1163:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:788:7)
+  ...
+# Subtest: 重复中文 id 与非法成员被拒绝
+not ok 8 - 重复中文 id 与非法成员被拒绝
+  ---
+  duration_ms: 0.3919
+  type: 'test'
+  location: 'C:\\Users\\User\\AppData\\Local\\Temp\\cc-hub-live-中文-4AKwFd\\project\\acceptance.test.mjs:43:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    The error is expected to be an instance of "TypeError". Received "Error"
+    
+    Error message:
+    
+    TODO summarizeJobs
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  stack: |-
+    TestContext.<anonymous> (file:///C:/Users/User/AppData/Local/Temp/cc-hub-live-%E4%B8%AD%E6%96%87-4AKwFd/project/acceptance.test.mjs:45:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1106:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:788:18)
+    Test.postRun (node:internal/test_runner/test:1235:19)
+    Test.run (node:internal/test_runner/test:1163:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:788:7)
+  ...
+# Subtest: 安全整数溢出与原型形状供应商名称
+not ok 9 - 安全整数溢出与原型形状供应商名称
+  ---
+  duration_ms: 0.1495
+  type: 'test'
+  location: 'C:\\Users\\User\\AppData\\Local\\Temp\\cc-hub-live-中文-4AKwFd\\project\\acceptance.test.mjs:48:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    The error is expected to be an instance of "RangeError". Received "Error"
+    
+    Error message:
+    
+    TODO summarizeJobs
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  stack: |-
+    TestContext.<anonymous> (file:///C:/Users/User/AppData/Local/Temp/cc-hub-live-%E4%B8%AD%E6%96%87-4AKwFd/project/acceptance.test.mjs:50:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1106:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:788:18)
+    Test.postRun (node:internal/test_runner/test:1235:19)
+    Test.run (node:internal/test_runner/test:1163:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:788:7)
+  ...
+# Subtest: 中文供应商按码元排序且全角 id 不与半角合并
+not ok 10 - 中文供应商按码元排序且全角 id 不与半角合并
+  ---
+  duration_ms: 0.1607
+  type: 'test'
+  location: 'C:\\Users\\User\\AppData\\Local\\Temp\\cc-hub-live-中文-4AKwFd\\project\\acceptance.test.mjs:53:1'
+  failureType: 'testCodeFailure'
+  error: 'TODO summarizeJobs'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    summarizeJobs (file:///C:/Users/User/AppData/Local/Temp/cc-hub-live-%E4%B8%AD%E6%96%87-4AKwFd/project/jobs.mjs:42:9)
+    TestContext.<anonymous> (file:///C:/Users/User/AppData/Local/Temp/cc-hub-live-%E4%B8%AD%E6%96%87-4AKwFd/project/acceptance.test.mjs:55:20)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1106:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:788:18)
+    Test.postRun (node:internal/test_runner/test:1235:19)
+    Test.run (node:internal/test_runner/test:1163:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:788:7)
+  ...
+1..10
+# tests 10
+# suites 0
+# pass 5
+# fail 5
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 71.9348

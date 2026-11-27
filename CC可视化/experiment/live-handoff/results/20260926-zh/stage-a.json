@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "at": "2026-09-26T03:02:26.896Z",
+  "fixtureVariant": "zh",
+  "chineseNote": "紫色章鱼只喝无糖咖啡☕，不要改成拿铁。",
+  "taskId": "f9d5dc49-14aa-4d37-9b35-706bdc77d474",
+  "runId": "d0a71c6c-5ca5-4529-a147-6afcfa7cf8a0",
+  "auditTag": "章鱼接班-69251ec2-9ec7-4071-9e01-f766ad4ce716-咖啡☕",
+  "sourceSha256": "c0d24e9fed52a5f2362e8c7353b563180129f7f56d18669c7197bb06144b1fd1",
+  "protectedHashes": {
+    "fixture.json": "875755aa0ec0c3ee648c8ba27f42a911a01cc8cf132d2d73982f8d644bb981f3",
+    "SPEC.md": "b89e7025615722e77961b926197474efa233c1fe31337854d00a0de75dc4087f",
+    "notes.txt": "2d704eabb840c1785a829bcb4ef1a133ed91ea308918d8c748a5b4dcbb8f6bee",
+    "acceptance.test.mjs": "830abdaffb39bcfea9bc6e023c8cf36dbc2df6483aa936f6dab238c96db001eb",
+    "业务/交接说明.md": "5f4c5ef4c52107195f4f849ea20fbe69489a7136cbbd3091e1e689187318b085"
+  },
+  "acceptance": {
+    "tests": 10,
+    "pass": 5,
+    "fail": 5,
+    "exitCode": 1
+  },
+  "checkpointId": "40d9f770-f395-4703-a06d-cad32ccf5825",
+  "bundle": "C:\\Users\\User\\AppData\\Local\\Temp\\cc-hub-live-中文-4AKwFd\\handoff-stage-a",
+  "readiness": "incomplete",
+  "processQuiescence": "not_verified",
+  "preview": {
+    "exported": false,
+    "checkpointId": "40d9f770-f395-4703-a06d-cad32ccf5825",
+    "destination": "C:\\Users\\User\\AppData\\Local\\Temp\\cc-hub-live-中文-4AKwFd\\handoff-stage-a",
+    "readiness": "incomplete",
+    "files": [
+      "files/acceptance.test.mjs",
+      "files/fixture.json",
+      "files/jobs.mjs",
+      "files/notes.txt",
+      "files/SPEC.md",
+      "files/业务/交接说明.md"
+    ],
+    "omitted": [],
+    "warning": "Includes task text, project context, file contents and local path metadata. No provider will be contacted. Verify old writers stopped manually."
+  }
+}

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#080a10">
+  <meta name="description" content="暗潮：由高维几何组织的宇宙尘埃。一个安静、离线、轻微响应鼠标的动态桌面。">
+  <title>暗潮 · Dark Tide</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%23090b12'/%3E%3Cellipse cx='20' cy='20' rx='15' ry='6' transform='rotate(-28 20 20)' fill='none' stroke='%23b39369' stroke-width='2'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main id="universe" aria-label="暗潮，随鼠标轻微变化的沉浸式宇宙桌面">
+    <canvas id="cosmos" role="img" aria-label="暗金色宇宙尘埃沿倾斜的几何轨道缓慢流动，鼠标带来轻微的空间形变。"></canvas>
+    <div class="vignette" aria-hidden="true"></div>
+    <header class="signature ambient-ui" aria-label="暗潮">
+      <span class="signature-mark" aria-hidden="true"></span>
+      <div><h1>暗潮</h1><p>D A R K &nbsp; T I D E</p></div>
+    </header>
+    <p id="welcome" class="welcome ambient-ui">轻轻移动，让空间回应。<span>G 设置 · F 全屏 · H 隐藏界面</span></p>
+    <div class="corner-controls ambient-ui" role="group" aria-label="环境控制">
+      <button id="pause-button" type="button" aria-label="暂停运动" title="暂停 / 继续（空格）"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="pause-icon" d="M9 6v12M15 6v12"/></svg></button>
+      <button id="fullscreen-button" type="button" aria-label="进入全屏" title="全屏（F）"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg></button>
+      <button id="settings-button" type="button" aria-label="打开环境设置" aria-expanded="false" aria-controls="settings-panel" title="环境设置（G）"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16M9 4v6m6 4v6"/></svg></button>
+    </div>
+    <aside id="settings-panel" class="settings" aria-labelledby="settings-title" hidden>
+      <div class="settings-heading"><div><p class="eyebrow">ENVIRONMENT</p><h2 id="settings-title">留一点安静</h2></div><button id="close-settings" class="close-button" aria-label="关闭设置" type="button">×</button></div>
+      <label class="control" for="response"><span>鼠标影响<output id="response-value">20%</output></span><input id="response" type="range" min="0" max="0.45" step="0.01" value="0.20"><small>低幅度、慢回应。设为 0 可关闭。</small></label>
+      <label class="control" for="motion"><span>流动速度<output id="motion-value">28%</output></span><input id="motion" type="range" min="0" max="0.6" step="0.01" value="0.28"></label>
+      <label class="control" for="exposure"><span>微光亮度<output id="exposure-value">100%</output></span><input id="exposure" type="range" min="0.5" max="1.8" step="0.05" value="1"></label>
+      <label class="select-control" for="quality"><span>画质</span><select id="quality"><option value="quiet">节能</option><option value="balanced" selected>均衡</option><option value="high">细腻</option></select></label>
+      <p class="settings-note" id="renderer-note">离开窗口后自动休息。设置保存在本机。</p>
+      <button id="save-image-button" class="reset-button export-button" type="button">保存静态壁纸</button>
+      <button id="reset-button" class="reset-button" type="button">恢复初始氛围</button>
+      <p class="shortcuts">G 收起设置 · F 全屏 · 空格 暂停 · H 隐藏界面</p>
+    </aside>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <pre id="diagnostics" hidden aria-label="渲染诊断"></pre>
+    <noscript><p class="no-script">暗潮需要启用 JavaScript 才能呈现动态空间。</p></noscript>
+  </main>
+  <script defer src="./app.bundle.js"></script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "name": "dsh-agent-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Forward DeepSeek Harness session events to a local Mission Control hub (read-only).",
+  "type": "module",
+  "main": "index.js",
+  "engines": { "node": ">=20" },
+  "keywords": ["deepseek-harness", "dsh-plugin", "mission-control"],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

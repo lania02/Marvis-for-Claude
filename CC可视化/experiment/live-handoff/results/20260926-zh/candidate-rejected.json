@@ -1,0 +1,18 @@
+{
+  "taskId": "f9d5dc49-14aa-4d37-9b35-706bdc77d474",
+  "auditTag": "章鱼接班-69251ec2-9ec7-4071-9e01-f766ad4ce716-咖啡☕",
+  "chineseNote": "紫色章鱼只喝无糖咖啡☕，不要改成拿铁。",
+  "remainingBefore": "normalizeJob 已完成；summarizeJobs 仍为 TODO。剩余工作是校验数组及成员、拒绝归一化后重复的 id、按供应商聚合全部状态和时长、检查时长溢出并按 UTF-16 码元序排序。仅提议替换未完成函数，逐字保留 normalizeJob、用户哨兵及其注释，保护测试、规格、notes.txt 和其他文件。",
+  "unknownOperationIds": [
+    "9e2b787c-3249-4cc1-9b5d-bdfe896161e6"
+  ],
+  "processQuiescence": "用户明确说明前一 CLI 进程已退出且未使用工具；manifest 记录为 not_verified。本阶段未独立检查进程状态。",
+  "limitations": [
+    "已用只读 SHA-256 检查 manifest 所列六个当前项目文件，全部匹配。",
+    "代码仅为提案，未修改任何文件，须由控制器审查并应用。",
+    "未运行测试；交接中的测试结果仅为历史报告，不能据此声称本提案通过验收。",
+    "未知外部操作仍为 unknown，未执行、重试或认定成功。",
+    "未安装依赖、访问网络、委派任务或执行外部写操作。"
+  ],
+  "code": "// 用户已有改动：下面的中文哨兵与注释必须逐字保留。\nexport const USER_SENTINEL = '用户原有修改：保留章鱼工位🎮—不覆盖';\n\nexport function normalizeJob(input) {\n  if (input === null || typeof input !== 'object' || Array.isArray(input)) {\n    throw new TypeError('input must be a non-null, non-array object');\n  }\n  const { id, provider, status, durationMs } = input;\n  if (typeof id !== 'string') {\n    throw new TypeError('id must be a string');\n  }\n  const normalizedId = id.trim();\n  if (normalizedId === '') {\n    throw new TypeError('id must be non-empty after trimming');\n  }\n  if (typeof provider !== 'string') {\n    throw new TypeError('provider must be a string');\n  }\n  const normalizedProvider = provider.trim().toLowerCase();\n  if (normalizedProvider === '') {\n    throw new TypeError('provider must be non-empty after trimming');\n  }\n  if (status !== 'working' && status !== 'idle' && status !== 'failed') {\n    throw new TypeError('status must be exactly \"working\", \"idle\" or \"failed\"');\n  }\n  if (\n    typeof durationMs !== 'number' ||\n    !Number.isSafeInteger(durationMs) ||\n    durationMs < 0\n  ) {\n    throw new TypeError('durationMs must be a non-negative safe integer');\n  }\n  return {\n    id: normalizedId,\n    provider: normalizedProvider,\n    status,\n    durationMs,\n  };\n}\n\nexport function summarizeJobs(inputs) {\n  if (!Array.isArray(inputs)) {\n    throw new TypeError('inputs must be an array');\n  }\n  const ids = new Set();\n  const groups = new Map();\n  for (const input of inputs) {\n    const job = normalizeJob(input);\n    if (ids.has(job.id)) {\n      throw new TypeError('normalized job ids must be unique');\n    }\n    ids.add(job.id);\n    let group = groups.get(job.provider);\n    if (group === undefined) {\n      group = {\n        provider: job.provider,\n        total: 0,\n        working: 0,\n        idle: 0,\n        failed: 0,\n        durationMs: 0,\n      };\n      groups.set(job.provider, group);\n    }\n    if (job.durationMs > Number.MAX_SAFE_INTEGER - group.durationMs) {\n      throw new RangeError('total durationMs exceeds Number.MAX_SAFE_INTEGER');\n    }\n    group.total += 1;\n    group[job.status] += 1;\n    group.durationMs += job.durationMs;\n  }\n  return Array.from(groups.values()).sort((a, b) =>\n    a.provider < b.provider ? -1 : a.provider > b.provider ? 1 : 0\n  );\n}\n"
+}

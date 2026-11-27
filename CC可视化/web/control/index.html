@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="color-scheme" content="dark" />
+<title>Session Desk · 跨平台会话总览</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>◈</text></svg>" />
+<link rel="stylesheet" href="/control/control.css" />
+<link rel="stylesheet" href="/control/relation-view.css" />
+</head>
+<body><div class="app">
+<header class="topbar">
+  <a class="brand" href="/control" aria-label="Session Desk 首页"><span class="brand-mark" aria-hidden="true">◈</span><span><strong>Session Desk</strong><small>你的跨平台工作台</small></span></a>
+  <div class="top-context">Codex <span>·</span> Claude Code <span>·</span> DSH</div><div class="spacer"></div>
+  <span class="connection" id="connection" data-on="false"><i></i><span>连接中</span></span>
+  <button class="btn compact" id="btn-refresh" type="button" title="重新获取快照">↻ 刷新</button><a class="btn compact office-link" href="/">像素办公室 ↗</a>
+</header>
+<div class="layout">
+  <aside class="sidebar" aria-label="项目导航"><div class="sidebar-main">
+    <div class="nav-heading"><span>我的项目</span><button class="icon-btn" data-action="new-project" aria-label="新建项目" title="新建项目">＋</button></div>
+    <nav id="project-list" aria-label="项目"></nav><div class="project-help">把不同文件夹、不同平台的会话<br />放进同一个大项目。</div><button class="btn new-project" data-action="new-project">＋ 新建项目</button>
+  </div><details class="source-panel" open><summary>数据来源 <span id="source-count"></span></summary><div id="adapters"></div><p class="source-note">会话来自本机记录。最后活动时间不等于进程仍在运行。</p></details></aside>
+  <main class="main" id="main">
+    <div class="page-heading"><div><div class="eyebrow">YOUR WORK, IN ONE PLACE</div><h1 id="view-title">最近的会话</h1><p id="view-description">找到任务、文件夹和正在使用的 agent。</p></div><div class="view-actions"><div class="view-switch" aria-label="展示方式"><button data-action="view" data-view="list" aria-pressed="true">☷ 列表</button><button data-action="view" data-view="relations" aria-pressed="false">⑂ 关系图</button></div><button class="btn" id="edit-project" data-action="edit-project" hidden>编辑项目</button></div></div>
+    <div class="organizer-error" id="organizer-error" role="alert" hidden></div>
+    <div class="toolbar" aria-label="筛选会话">
+      <label class="search-box"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="搜索任务、路径、文件夹或会话 ID" autocomplete="off" aria-label="搜索会话" /><kbd>/</kbd></label>
+      <label class="select-field"><span class="sr-only">平台</span><select id="provider-filter"><option value="all">所有平台</option><option value="codex">Codex</option><option value="claude">Claude Code</option><option value="dsh">DSH</option></select></label>
+      <label class="select-field"><span class="sr-only">时间范围</span><select id="time-filter"><option value="24h">最近 24 小时</option><option value="7d" selected>最近 7 天</option><option value="all">全部已收录</option></select></label>
+    </div>
+    <div class="list-options"><div class="status-filters" id="status-filters" aria-label="会话状态"><button class="active" data-status="all" aria-pressed="true">全部</button><button data-status="attention" aria-pressed="false">需要我</button><button data-status="active" aria-pressed="false">最近执行中</button></div><label class="check-field"><input type="checkbox" id="show-subagents" /> 包含子 agent</label><span class="result-count" id="result-count" role="status" aria-live="polite"></span></div>
+    <section id="attention-section" class="attention-section" hidden aria-labelledby="attention-heading"><div class="section-heading"><h2 id="attention-heading">需要你处理</h2><span id="attention-count"></span></div><div id="inbox"></div></section>
+    <section id="list-section" aria-label="最近会话"><div id="sessions" class="session-list"><div class="empty-state"><span class="empty-symbol">◈</span><h2>正在读取本机会话</h2><p>连接后会列出你的 Codex、Claude Code 和 DSH 任务。</p></div></div></section>
+    <section id="relation-section" class="relation-section" aria-label="会话关系图" hidden>
+      <div class="relation-bar"><div><strong>会话地图</strong><span id="relation-stats"></span></div><div class="relation-controls"><button class="btn compact" data-action="tree-expand">展开全部</button><button class="btn compact" data-action="tree-collapse">收起会话</button><span class="control-divider"></span><button class="icon-btn" data-action="tree-zoom-out" aria-label="缩小关系图">−</button><output id="tree-zoom" aria-live="polite">100%</output><button class="icon-btn" data-action="tree-zoom-in" aria-label="放大关系图">＋</button><button class="btn compact" data-action="tree-fit">适应宽度</button></div></div>
+      <div class="relation-legend"><span><i class="legend-line"></i>项目 / 文件夹归属</span><span><i class="legend-line parent"></i>明确的父子会话</span><span class="relation-gesture">拖动空白处平移 · 点击节点查看</span></div>
+      <div id="relation-viewport" class="relation-viewport" tabindex="0" aria-label="关系图画布，可滚动和拖动"><div id="relation-space"><div id="relation-canvas"></div></div></div>
+      <div class="relation-caption">同一文件夹表示共用工作位置；父子连线表示记录中存在派生关系。勾选「包含子 agent」可展开子任务。</div>
+    </section>
+    <details class="event-panel"><summary>最近事件 <span id="event-count"></span></summary><div id="feed"></div></details>
+  </main>
+  <aside class="drawer" id="drawer" aria-label="会话详情"><div class="drawer-head"><span>会话详情</span><button class="icon-btn" data-action="close-drawer" aria-label="关闭详情">×</button></div><div id="drawer-content"><div class="drawer-empty"><span>↖</span><p>选择一个会话<br />查看完整路径与项目归属</p></div></div></aside>
+  <button class="drawer-backdrop" id="drawer-backdrop" data-action="close-drawer" aria-label="关闭会话详情" hidden></button>
+</div>
+<footer class="statusbar"><span id="footer-sync">正在连接本地服务</span><span class="spacer"></span><span id="footer-storage"></span><span class="local-badge">● 本机存储</span></footer>
+</div>
+<dialog id="project-dialog" aria-labelledby="project-dialog-title"><form id="project-form">
+  <div class="dialog-heading"><div><div class="eyebrow">ORGANIZE YOUR SESSIONS</div><h2 id="project-dialog-title">新建项目</h2></div><button class="icon-btn" type="button" data-action="close-dialog" aria-label="关闭">×</button></div>
+  <label class="form-field">项目名称<input id="project-name" name="name" required maxlength="80" placeholder="例如：博士申请 / 教育 AI / 工作台" autocomplete="off" /></label>
+  <label class="form-field">包含的文件夹 <span class="optional">可选，每行一个完整路径</span><textarea id="project-paths" name="paths" rows="4" spellcheck="false" placeholder="C:\Projects\my-project"></textarea></label>
+  <p class="form-help">这些文件夹及其子文件夹中的会话会自动归入项目。你也可以逐个指定会话，不会移动原始文件。</p><p class="form-error" id="project-error" role="alert" hidden></p>
+  <div class="dialog-actions"><button type="button" class="btn" data-action="close-dialog">取消</button><button type="submit" class="btn primary" id="project-save">创建项目</button></div>
+</form></dialog>
+<dialog id="label-dialog" aria-labelledby="label-dialog-title"><form id="label-form">
+  <div class="dialog-heading"><h2 id="label-dialog-title">命名这个会话</h2><button class="icon-btn" type="button" data-action="close-dialog" aria-label="关闭">×</button></div>
+  <label class="form-field">显示名称<input id="session-title" name="title" maxlength="160" placeholder="输入容易识别的任务名称" autocomplete="off" /></label><p class="form-help">只修改工作台中的名称。留空恢复原始标题。</p><p class="form-error" id="label-error" role="alert" hidden></p>
+  <div class="dialog-actions"><button type="button" class="btn" data-action="close-dialog">取消</button><button type="submit" class="btn primary">保存名称</button></div>
+</form></dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="/control/relations.js"></script>
+<script src="/control/relation-view.js"></script>
+<script src="/control/control.js"></script>
+</body></html>

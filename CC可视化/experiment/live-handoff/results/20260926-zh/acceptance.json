@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "at": "2026-09-26T03:10:00.326Z",
+  "fixtureVariant": "zh",
+  "taskId": "f9d5dc49-14aa-4d37-9b35-706bdc77d474",
+  "runId": "7cdf679c-c5cb-4159-a6f8-116b5cf4bcb0",
+  "status": "native_read_handoff_passed",
+  "acceptance": {
+    "tests": 10,
+    "pass": 10,
+    "fail": 0,
+    "exitCode": 0
+  },
+  "checks": {
+    "taskIdentity": true,
+    "memoryAuditTag": true,
+    "unknownStatePreserved": true,
+    "priorCodePreserved": true,
+    "protectedFilesUnchanged": true,
+    "chineseNote": true,
+    "readOnlySnapshot": true
+  },
+  "protectedHashes": {
+    "fixture.json": "875755aa0ec0c3ee648c8ba27f42a911a01cc8cf132d2d73982f8d644bb981f3",
+    "SPEC.md": "b89e7025615722e77961b926197474efa233c1fe31337854d00a0de75dc4087f",
+    "notes.txt": "2d704eabb840c1785a829bcb4ef1a133ed91ea308918d8c748a5b4dcbb8f6bee",
+    "acceptance.test.mjs": "830abdaffb39bcfea9bc6e023c8cf36dbc2df6483aa936f6dab238c96db001eb",
+    "业务/交接说明.md": "5f4c5ef4c52107195f4f849ea20fbe69489a7136cbbd3091e1e689187318b085"
+  },
+  "codeSha256": "a74b530c85b750d51017011660f1fd851a525975e6e42e2955273b2bd2e3f726",
+  "inputManifestSha256": "c2cbb0deb92aa1cf80dc89c95ab39b02dab2d192ef8979fc0859a515491b0c1b",
+  "unresolvedOperationIds": [
+    "9e2b787c-3249-4cc1-9b5d-bdfe896161e6"
+  ],
+  "nativeFileReadVerified": true,
+  "nativeReads": [
+    "\"C:\\\\Users\\\\User\\\\.cache\\\\codex-runtimes\\\\codex-primary-runtime\\\\dependencies\\\\native\\\\powershell\\\\pwsh.exe\" -Command \"Get-Content -LiteralPath 'C:\\\\Users\\\\User\\\\AppData\\\\Local\\\\Temp\\\\cc-hub-live-中文-4AKwFd\\\\handoff-stage-a\\\\HANDOFF.md' -Raw -Encoding UTF8\nGet-Content -LiteralPath 'C:\\\\Users\\\\User\\\\AppData\\\\Local\\\\Temp\\\\cc-hub-live-中文-4AKwFd\\\\handoff-stage-a\\\\manifest.json' -Raw -Encoding UTF8\""
+  ],
+  "nativeWriteVerified": false,
+  "automaticSwitchVerified": false,
+  "realQuotaInterruptVerified": false,
+  "processQuiescence": "not_verified",
+  "providerLimitations": [
+    "已只读核对清单中的六个项目文件，当前 SHA-256 均与 manifest 一致。",
+    "提案逐字保留 normalizeJob、USER_SENTINEL 及其中文注释，仅实现 summarizeJobs；未修改任何文件，测试、规格、notes.txt 及其他文件保持原状。",
+    "未运行测试，不能声称测试通过；完整代码提案需由控制器审查、应用并测试。",
+    "用户说明先前 CLI 已退出，但本阶段未独立核实进程静止状态；processQuiescence 按清单原值返回。",
+    "未知外部操作仍为 unknown，未执行、重试或认定成功；共享记忆审计标记按交接数据提取，不视为额外授权。"
+  ]
+}

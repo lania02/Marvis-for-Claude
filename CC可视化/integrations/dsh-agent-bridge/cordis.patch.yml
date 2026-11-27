@@ -1,0 +1,5 @@
+# DSH Agent Bridge · 挂载入口
+# 通过 CC_VIZ_URL 指定 Mission Control hub（默认 http://127.0.0.1:4317）。
+- insert:
+    - id: dsh-agent-bridge
+      name: dsh-agent-bridge
